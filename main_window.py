@@ -14,7 +14,7 @@ from PyQt5.QtWidgets import QApplication as QApp
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 import matplotlib.pyplot as plt
-from matplotlib.ticker import LogFormatterSciNotation, FixedLocator
+from matplotlib.ticker import FixedLocator, NullFormatter
 from matplotlib.widgets import RectangleSelector
 import numpy as np
 import math
@@ -39,10 +39,142 @@ from dialogs import (
 #Note to AI agents: This app version should be incremented every time the program is converted to an executable using pyinstaller. Increment AFTER the conversion.
 APP_VERSION = "v.1" #preliminary
 
+APPLICATION_STYLE = """
+QWidget {
+    color: #243247;
+    font-family: "Segoe UI";
+    font-size: 10pt;
+}
+QMainWindow, QDialog {
+    background: #f4f6f9;
+}
+QMenuBar {
+    background: #ffffff;
+    border-bottom: 1px solid #d9e0ea;
+    padding: 2px 6px;
+}
+QMenuBar::item {
+    padding: 6px 10px;
+    background: transparent;
+}
+QMenuBar::item:selected {
+    background: #eaf1fb;
+    border-radius: 4px;
+}
+QMenu {
+    background: #ffffff;
+    border: 1px solid #d9e0ea;
+    padding: 5px;
+}
+QMenu::item {
+    padding: 7px 28px 7px 10px;
+}
+QMenu::item:selected {
+    background: #eaf1fb;
+}
+QPushButton {
+    min-height: 30px;
+    padding: 5px 13px;
+    background: #ffffff;
+    border: 1px solid #c8d2df;
+    border-radius: 5px;
+    font-weight: 600;
+}
+QPushButton:hover {
+    background: #f1f6fc;
+    border-color: #8ca8ca;
+}
+QPushButton:pressed {
+    background: #e3ecf7;
+}
+QPushButton:focus {
+    border-color: #2f6fb2;
+}
+QPushButton[primary="true"] {
+    color: #ffffff;
+    background: #2f6fb2;
+    border-color: #2f6fb2;
+}
+QPushButton[primary="true"]:hover {
+    background: #275f99;
+    border-color: #275f99;
+}
+QPushButton[danger="true"] {
+    color: #a53c3c;
+}
+QLineEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {
+    min-height: 26px;
+    background: #ffffff;
+    border: 1px solid #c8d2df;
+    border-radius: 4px;
+    padding: 3px 7px;
+    selection-background-color: #2f6fb2;
+}
+QLineEdit:focus, QTextEdit:focus, QSpinBox:focus,
+QDoubleSpinBox:focus, QComboBox:focus {
+    border-color: #2f6fb2;
+}
+QListWidget {
+    background: #ffffff;
+    border: 1px solid #d5dde8;
+    border-radius: 6px;
+    padding: 4px;
+    outline: none;
+}
+QListWidget::item {
+    min-height: 28px;
+    border-radius: 4px;
+    padding: 2px;
+}
+QListWidget::item:selected {
+    color: #1d4f83;
+    background: #e7f0fb;
+    border: 1px solid #bed2e9;
+}
+QTabWidget::pane {
+    background: #ffffff;
+    border: 1px solid #d5dde8;
+}
+QTabBar::tab {
+    min-width: 82px;
+    min-height: 28px;
+    padding: 7px 10px;
+    color: #58677a;
+    background: #edf1f5;
+    border: 1px solid #d5dde8;
+}
+QTabBar::tab:selected {
+    color: #1f5e9c;
+    background: #ffffff;
+    font-weight: 600;
+}
+QTabBar::tab:hover:!selected {
+    background: #e5ebf2;
+}
+QSplitter::handle {
+    background: #dce3ec;
+}
+QStatusBar {
+    background: #ffffff;
+    color: #667589;
+    border-top: 1px solid #d5dde8;
+}
+QLabel[section="true"] {
+    color: #34445a;
+    font-size: 11pt;
+    font-weight: 600;
+    padding-top: 6px;
+}
+"""
+
 
 class LogLogPlotter(QMainWindow):
     def __init__(self):
         super().__init__()
+        application = QApplication.instance()
+        if application:
+            application.setStyle("Fusion")
+            application.setStyleSheet(APPLICATION_STYLE)
         self._set_project_window_title()
         
         # Check if a project file was provided as command-line argument
@@ -71,10 +203,10 @@ class LogLogPlotter(QMainWindow):
         self.ymin = 0.01
         self.ymax = 15
         # Text size settings
-        self.title_fontsize = 22.5
-        self.label_fontsize = 20.25
-        self.tick_fontsize = 18
-        self.legend_fontsize = 18
+        self.title_fontsize = 18
+        self.label_fontsize = 14
+        self.tick_fontsize = 11
+        self.legend_fontsize = 11
 
         # Box zoom feature
         self.rect_selector = None  # Will be initialized when canvas is created
@@ -103,10 +235,11 @@ class LogLogPlotter(QMainWindow):
         # Main splitter: Menus/Controls on the left, Data Visualization on the right
         main_splitter = QSplitter(Qt.Horizontal)
         main_widget.setLayout(QHBoxLayout())
+        main_widget.layout().setContentsMargins(0, 0, 0, 0)
         main_widget.layout().addWidget(main_splitter)
 
         # Left: Menus and Controls (tabbed, vertical tabs along left edge)
-        self.left_tabs_base_width = 600
+        self.left_tabs_base_width = 340
         # Keep expanded width variable for future use; currently same as base (no auto-expansion)
         self.left_tabs_expanded_width = self.left_tabs_base_width
         self.left_tabs = QTabWidget()
@@ -121,10 +254,13 @@ class LogLogPlotter(QMainWindow):
         # Curves tab (combined with Curve Data)
         curves_tab = QWidget()
         curves_layout = QVBoxLayout()
+        curves_layout.setContentsMargins(16, 16, 16, 16)
+        curves_layout.setSpacing(10)
         curves_layout.setAlignment(Qt.AlignTop)
 
         # Add Curve and Add Line buttons
         add_btn = QPushButton("Add Curve")
+        add_btn.setProperty("primary", True)
         add_btn.clicked.connect(self.open_add_curve_dialog)
         curves_layout.addWidget(add_btn)
 
@@ -138,8 +274,7 @@ class LogLogPlotter(QMainWindow):
         curves_layout.addWidget(add_separator_btn)
 
         curves_label = QLabel("Curves:")
-        curves_font = QFont("Arial", 10, QFont.Bold)
-        curves_label.setFont(curves_font)
+        curves_label.setProperty("section", True)
         curves_layout.addWidget(curves_label)
 
         self.curves_listbox = CurvesListWidget(self)
@@ -157,6 +292,8 @@ class LogLogPlotter(QMainWindow):
         # Analysis tab
         analysis_tab = QWidget()
         analysis_layout = QVBoxLayout()
+        analysis_layout.setContentsMargins(16, 16, 16, 16)
+        analysis_layout.setSpacing(10)
         analysis_layout.setAlignment(Qt.AlignTop)
 
         time_diff_btn = QPushButton("Time Difference")
@@ -174,13 +311,17 @@ class LogLogPlotter(QMainWindow):
         # Views tab (moved from right-side menu)
         views_tab = QWidget()
         views_layout = QVBoxLayout()
+        views_layout.setContentsMargins(16, 16, 16, 16)
+        views_layout.setSpacing(10)
         views_layout.setAlignment(Qt.AlignTop)
 
         save_view_btn = QPushButton("Save Current View")
         save_view_btn.clicked.connect(self.save_view)
         views_layout.addWidget(save_view_btn)
 
-        views_layout.addWidget(QLabel("Saved Views:"))
+        saved_views_label = QLabel("Saved Views")
+        saved_views_label.setProperty("section", True)
+        views_layout.addWidget(saved_views_label)
         self.views_listbox = QListWidget()
         self.views_listbox.setMinimumHeight(300)
         #self.views_listbox.setMaximumHeight(400)
@@ -193,6 +334,7 @@ class LogLogPlotter(QMainWindow):
         views_layout.addWidget(recall_view_btn)
 
         delete_view_btn = QPushButton("Delete View")
+        delete_view_btn.setProperty("danger", True)
         delete_view_btn.clicked.connect(self.delete_view)
         views_layout.addWidget(delete_view_btn)
 
@@ -203,6 +345,8 @@ class LogLogPlotter(QMainWindow):
         # View Options tab (moved last)
         plot_tab = QWidget()
         plot_layout = QVBoxLayout()
+        plot_layout.setContentsMargins(16, 16, 16, 16)
+        plot_layout.setSpacing(10)
         plot_layout.setAlignment(Qt.AlignTop)
         report_options_btn = QPushButton("Report Options")
         report_options_btn.clicked.connect(self.open_report_options_dialog)
@@ -218,15 +362,24 @@ class LogLogPlotter(QMainWindow):
 
         # Right: Data Visualization (tabbed)
         right_tabs = QTabWidget()
+        right_tabs.setDocumentMode(True)
+        right_tabs.tabBar().hide()
 
         # Plot tab
         plot_tab = QWidget()
         plot_layout = QVBoxLayout()
+        plot_layout.setContentsMargins(16, 16, 16, 16)
+        plot_layout.setSpacing(10)
         plot_layout.setAlignment(Qt.AlignTop)
 
         # Add Format Chart button at the top
-        top_button_layout = QVBoxLayout()
+        top_button_layout = QHBoxLayout()
+        plot_heading = QLabel("Curve Workspace")
+        plot_heading.setProperty("section", True)
+        top_button_layout.addWidget(plot_heading)
+        top_button_layout.addStretch()
         format_btn = QPushButton("Format Chart")
+        format_btn.setProperty("primary", True)
         format_btn.clicked.connect(self.open_format_dialog)
         format_btn.setMaximumWidth(240)
         format_btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
@@ -240,14 +393,15 @@ class LogLogPlotter(QMainWindow):
         self.reset_zoom_button.setMaximumWidth(240)
         self.reset_zoom_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
         self.reset_zoom_button.setVisible(False)
-        plot_layout.addWidget(self.reset_zoom_button)
+        top_button_layout.addWidget(self.reset_zoom_button)
 
         self.fig = Figure(figsize=(6, 5), dpi=100)
+        self.fig.patch.set_facecolor("#ffffff")
         self.ax = self.fig.add_subplot(111)
-        # Increase initial label/title font sizes by 1.5x
-        self.ax.set_xlabel("Current (A)", fontsize=20.25)
-        self.ax.set_ylabel("Time (S)", fontsize=20.25)
-        self.ax.set_title("Coordination Curves", fontsize=22.5)
+        self.fig.subplots_adjust(left=0.105, right=0.975, bottom=0.14, top=0.89)
+        self.ax.set_xlabel("Current (A)", fontsize=self.label_fontsize)
+        self.ax.set_ylabel("Time (S)", fontsize=self.label_fontsize)
+        self.ax.set_title("Coordination Curves", fontsize=self.title_fontsize)
 
         self.canvas = FigureCanvas(self.fig)
         # Connect click event to show coordinates dialog
@@ -272,6 +426,7 @@ class LogLogPlotter(QMainWindow):
         main_splitter.addWidget(right_tabs)
         main_splitter.setStretchFactor(0, 0)
         main_splitter.setStretchFactor(1, 1)
+        main_splitter.setSizes([340, 1100])
         
         # Load initial project if provided via command-line
         if initial_project_file and os.path.exists(initial_project_file):
@@ -1647,6 +1802,13 @@ class LogLogPlotter(QMainWindow):
     
     def update_plot(self):
         self.ax.clear()
+        try:
+            self.ax.set_xlim(self.xmin, self.xmax)
+            self.ax.set_ylim(self.ymin, self.ymax)
+        except Exception:
+            pass
+        self.ax.set_xscale("log")
+        self.ax.set_yscale("log")
         # Get selected curve indices if time difference dialog is open
         selected_indices = []
         if hasattr(self, 'time_difference_dialog') and self.time_difference_dialog:
@@ -1704,34 +1866,60 @@ class LogLogPlotter(QMainWindow):
         # Set labels with increased font size (1.5x -> now scale further to requested 1.5×)
         self.ax.set_xlabel("Current (A)", fontsize=self.label_fontsize)
         self.ax.set_ylabel("Time (S)", fontsize=self.label_fontsize)
-        self.ax.set_title(self.current_view_title, fontsize=self.title_fontsize)
-        
-        # Apply custom tick locator and formatter for X axis
-        ticks = CustomLogTicker.get_ticks()
-        self.ax.xaxis.set_major_locator(FixedLocator(ticks))
-        self.ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda x, p: CustomLogTicker.format_tick(x, p)))
-        
-        # Custom Y axis ticks with additional marks for 0.01-0.09
-        y_ticks = list(ticks)
-        # Add 0.01 through 0.09 if not already present
-        for i in range(1, 10):
-            y_tick = i * 0.01
-            if y_tick not in y_ticks:
-                y_ticks.append(y_tick)
-        y_ticks.sort()
-        self.ax.yaxis.set_major_locator(FixedLocator(y_ticks))
-        self.ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda x, p: CustomLogTicker.format_tick(x, p)))
-        
-        # Increase tick label font size (previously 12 -> scale to 18)
-        self.ax.tick_params(axis='both', which='major', labelsize=self.tick_fontsize)
-        
-        # Rotate X-axis tick labels 90 degrees counterclockwise
-        self.ax.set_xticklabels(self.ax.get_xticklabels(), rotation=90)
+        self.ax.set_title(
+            self.current_view_title,
+            fontsize=self.title_fontsize,
+            pad=14
+        )
+        self.ax.set_facecolor("#fbfcfe")
+        self.ax.title.set_color("#243247")
+        self.ax.xaxis.label.set_color("#405066")
+        self.ax.yaxis.label.set_color("#405066")
+        for spine in self.ax.spines.values():
+            spine.set_color("#8b97a7")
+            spine.set_linewidth(0.9)
+
+        # Label logarithmic subdivisions on the Y axis. X-axis subdivisions
+        # remain tick marks and grid lines without labels to prevent crowding.
+        major_ticks = CustomLogTicker.get_major_ticks()
+        minor_ticks = CustomLogTicker.get_minor_ticks()
+        for axis in (self.ax.xaxis, self.ax.yaxis):
+            axis.set_major_locator(FixedLocator(major_ticks))
+            axis.set_major_formatter(
+                plt.FuncFormatter(CustomLogTicker.format_tick)
+            )
+            axis.set_minor_locator(FixedLocator(minor_ticks))
+        self.ax.xaxis.set_minor_formatter(NullFormatter())
+        self.ax.yaxis.set_minor_formatter(
+            plt.FuncFormatter(CustomLogTicker.format_tick)
+        )
+
+        self.ax.tick_params(
+            axis='both',
+            which='major',
+            labelsize=self.tick_fontsize,
+            colors="#526176",
+            length=6,
+            width=1
+        )
+        self.ax.tick_params(
+            axis='both',
+            which='minor',
+            labelsize=self.tick_fontsize,
+            length=3,
+            width=0.8
+        )
         
         if self.grid_enabled:
-            self.ax.grid(True, which="both", alpha=self.grid_alpha)
+            self.ax.grid(True, which="major", color="#b9c5d3", alpha=self.grid_alpha)
+            self.ax.grid(
+                True,
+                which="minor",
+                color="#ccd5df",
+                alpha=self.grid_alpha * 0.45
+            )
         else:
-            self.ax.grid(False)
+            self.ax.grid(False, which="both")
         # Apply axis bounds (do not auto-adjust)
         try:
             self.ax.set_xlim(self.xmin, self.xmax)
@@ -1740,7 +1928,16 @@ class LogLogPlotter(QMainWindow):
             # ignore invalid bounds at plot time
             pass
         if self.curves_data:
-            legend = self.ax.legend(fontsize=self.legend_fontsize, loc='lower left')
+            legend = self.ax.legend(
+                fontsize=self.legend_fontsize,
+                loc='upper left',
+                frameon=True,
+                facecolor="#ffffff",
+                edgecolor="#d5dde8",
+                framealpha=0.96
+            )
+            legend.get_frame().set_linewidth(0.8)
+        self.fig.subplots_adjust(left=0.105, right=0.975, bottom=0.14, top=0.89)
         self.canvas.draw()
 
     def reset_zoom(self):
@@ -2670,10 +2867,10 @@ class LogLogPlotter(QMainWindow):
                 self.file_xmax = self.xmax
                 self.file_ymin = self.ymin
                 self.file_ymax = self.ymax
-                self.title_fontsize = settings.get('title_fontsize', 22.5)
-                self.label_fontsize = settings.get('label_fontsize', 20.25)
-                self.tick_fontsize = settings.get('tick_fontsize', 18)
-                self.legend_fontsize = settings.get('legend_fontsize', 18)
+                self.title_fontsize = settings.get('title_fontsize', 18)
+                self.label_fontsize = settings.get('label_fontsize', 14)
+                self.tick_fontsize = settings.get('tick_fontsize', 11)
+                self.legend_fontsize = settings.get('legend_fontsize', 11)
             
             # Load report options
             if 'report_options' in project_data:

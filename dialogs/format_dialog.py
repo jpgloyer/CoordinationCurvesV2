@@ -1,5 +1,5 @@
 from PyQt5.QtWidgets import QDialog, QPushButton, QFormLayout, QLineEdit, QColorDialog, QMessageBox, QComboBox, QSpinBox, QDoubleSpinBox, QLabel, QHBoxLayout
-from PyQt5.QtGui import QFont, QColor
+from PyQt5.QtGui import QColor
 from PyQt5.QtCore import Qt
 
 
@@ -56,14 +56,14 @@ class FormatDialog(QDialog):
         
         # Text Size section
         text_size_label = QLabel("Font Sizes")
-        text_size_label.setFont(QFont("Arial", 10, QFont.Bold))
+        text_size_label.setProperty("section", True)
         layout.addRow(text_size_label)
         
         # Title font size
         self.title_fontsize = QDoubleSpinBox()
         self.title_fontsize.setMinimum(8)
         self.title_fontsize.setMaximum(50)
-        self.title_fontsize.setValue(22.5)
+        self.title_fontsize.setValue(18)
         self.title_fontsize.setDecimals(2)
         self.title_fontsize.setSingleStep(0.5)
         layout.addRow("Title:", self.title_fontsize)
@@ -72,7 +72,7 @@ class FormatDialog(QDialog):
         self.label_fontsize = QDoubleSpinBox()
         self.label_fontsize.setMinimum(8)
         self.label_fontsize.setMaximum(50)
-        self.label_fontsize.setValue(20.25)
+        self.label_fontsize.setValue(14)
         self.label_fontsize.setDecimals(2)
         self.label_fontsize.setSingleStep(0.5)
         layout.addRow("Axis Label:", self.label_fontsize)
@@ -81,7 +81,7 @@ class FormatDialog(QDialog):
         self.tick_fontsize = QDoubleSpinBox()
         self.tick_fontsize.setMinimum(8)
         self.tick_fontsize.setMaximum(50)
-        self.tick_fontsize.setValue(18)
+        self.tick_fontsize.setValue(11)
         self.tick_fontsize.setDecimals(2)
         self.tick_fontsize.setSingleStep(0.5)
         layout.addRow("Ticks:", self.tick_fontsize)
@@ -90,7 +90,7 @@ class FormatDialog(QDialog):
         self.legend_fontsize = QDoubleSpinBox()
         self.legend_fontsize.setMinimum(8)
         self.legend_fontsize.setMaximum(50)
-        self.legend_fontsize.setValue(18)
+        self.legend_fontsize.setValue(11)
         self.legend_fontsize.setDecimals(2)
         self.legend_fontsize.setSingleStep(0.5)
         layout.addRow("Legend:", self.legend_fontsize)
