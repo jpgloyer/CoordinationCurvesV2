@@ -1,0 +1,16 @@
+Coordination Curves To-Do List
+=============================
+
+1. Center all dialogs over the main window when they open.
+   - Keep dialogs repositionable by the user after opening.
+
+2. Replace the Analysis tab buttons with a tabbed tool area.
+   - Current tools: Time Difference and Find Intersections.
+   - Switching between tools must be stable.
+   - Only the selected tool should be active and visible.
+   - Switching tools should close the previous tool as though its old dialog X was clicked.
+   - Leaving the Analysis tab should close the active tool as though its old dialog X was clicked.
+   - Preserve the existing functionality of both tools.
+
+3. Remove the warning popup about points being deleted due to negative values.
+   - Invalid points must still be deleted silently.
