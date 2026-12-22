@@ -21,7 +21,7 @@ import numpy as np
 import math
 from reportlab.lib.pagesizes import letter, A4
 from reportlab.lib.units import inch
-from reportlab.platypus import SimpleDocTemplate, Image, Table, TableStyle, Paragraph, Spacer
+from reportlab.platypus import SimpleDocTemplate, Image, Table, TableStyle, Paragraph, Spacer, PageBreak
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib import colors
 from reportlab.lib.utils import ImageReader
@@ -2123,7 +2123,8 @@ class LogLogPlotter(QMainWindow):
         except Exception:
             # ignore invalid bounds at plot time
             pass
-        if self.curves_data:
+        legend_handles, legend_labels = self.ax.get_legend_handles_labels()
+        if legend_handles and legend_labels:
             legend = self.ax.legend(
                 fontsize=self.legend_fontsize,
                 loc='upper left',
@@ -2459,6 +2460,13 @@ class LogLogPlotter(QMainWindow):
 
     def generate_report(self):
         """Generate a PDF report with chart and curve parameters"""
+        if not self.saved_views:
+            QMessageBox.warning(
+                self, "No Saved Views",
+                "Save at least one view before generating a report."
+            )
+            return
+
         options = QFileDialog.Options()
         default_name = "report.pdf"
         fname, _ = QFileDialog.getSaveFileName(self, "Save Report As PDF", default_name,
@@ -2468,28 +2476,12 @@ class LogLogPlotter(QMainWindow):
         
         if not fname.lower().endswith('.pdf'):
             fname = fname + '.pdf'
-        
+
+        self._generate_saved_views_report(fname)
+
+    def _generate_saved_views_report(self, fname):
+        """Generate one PDF page for each saved view."""
         try:
-            # Save to temporary file (reportlab needs a file path) at higher DPI
-            temp_img_path = os.path.join(os.path.dirname(fname), '__temp_chart__.png')
-            display_dark_mode = self.dark_mode
-            try:
-                if display_dark_mode:
-                    self.dark_mode = False
-                    self.update_plot()
-                self.fig.savefig(
-                    temp_img_path,
-                    format='png',
-                    dpi=450,
-                    bbox_inches='tight',
-                    facecolor='#ffffff'
-                )
-            finally:
-                if display_dark_mode:
-                    self.dark_mode = True
-                    self.update_plot()
-            
-            # Create PDF
             doc = SimpleDocTemplate(fname, pagesize=letter,
                                    rightMargin=0.5*inch, leftMargin=0.5*inch,
                                    topMargin=0.5*inch, bottomMargin=0.5*inch)
@@ -2502,54 +2494,130 @@ class LogLogPlotter(QMainWindow):
                 textColor=colors.HexColor('#000000'),
                 spaceAfter=10,
             )
-            
-            # Add report options header
-            report_title = self.report_options.get('report_title', 'Overcurrent Coordination Report')
-            story.append(Paragraph(report_title, title_style))
-            
-            # Add report metadata
-            metadata_style = ParagraphStyle('metadata', parent=styles['Normal'], fontSize=9, leading=11)
-            if self.report_options.get('system'):
-                story.append(Paragraph(f"<b>System:</b> {self.report_options.get('system')}", metadata_style))
-            if self.report_options.get('substation'):
-                story.append(Paragraph(f"<b>Substation:</b> {self.report_options.get('substation')}", metadata_style))
-            if self.report_options.get('feeder_no'):
-                story.append(Paragraph(f"<b>Feeder No.:</b> {self.report_options.get('feeder_no')}", metadata_style))
-            if self.report_options.get('devices'):
-                story.append(Paragraph(f"<b>Devices:</b> {self.report_options.get('devices')}", metadata_style))
-            if self.report_options.get('author'):
-                story.append(Paragraph(f"<b>Author:</b> {self.report_options.get('author')}", metadata_style))
-            if self.report_options.get('date'):
-                story.append(Paragraph(f"<b>Date:</b> {self.report_options.get('date')}", metadata_style))
-            
-            # Add spacing after metadata if any was added
-            if any([self.report_options.get('system'), self.report_options.get('substation'), 
-                   self.report_options.get('date'), self.report_options.get('devices'),
-                   self.report_options.get('feeder_no'), self.report_options.get('author')]):
-                story.append(Spacer(1, 0.2*inch))
-            
-            # Add chart image scaled to page width while preserving aspect ratio to avoid warping
-            img_reader = ImageReader(temp_img_path)
-            img_width, img_height = img_reader.getSize()
-            target_width = doc.width  # Use available page width inside margins
-            target_height = target_width * (img_height / img_width)
-            img = Image(temp_img_path, width=target_width, height=target_height)
-            story.append(img)
-            story.append(Spacer(1, 0.2*inch))
-            
-            # Build table of non-italic curves with explicit parameter columns
-            non_italic_curves = []
-            for i, curve_data in enumerate(self.curves_data):
-                # Skip separators from appearing in the report table
-                if curve_data['style'].get('is_separator'):
-                    continue
-                # Skip disabled curves from appearing in the report table
-                if not curve_data['style'].get('enabled', True):
-                    continue
-                #if not curve_data['style'].get('is_line', False):
-                non_italic_curves.append((i, curve_data))
+            metadata_style = ParagraphStyle(
+                'metadata', parent=styles['Normal'], fontSize=9, leading=11
+            )
+            temp_paths = []
+            original_state = {
+                'bounds': (self.xmin, self.xmax, self.ymin, self.ymax),
+                'title': self.current_view_title,
+                'enabled': [curve['style'].get('enabled', True)
+                            for curve in self.curves_data],
+                'dark_mode': self.dark_mode
+            }
 
-            if non_italic_curves:
+            try:
+                self.dark_mode = False
+                for page_index, view_name in enumerate(sorted(self.saved_views.keys())):
+                    view_state = self.saved_views[view_name]
+                    self._apply_saved_view_state(view_name, view_state)
+                    self.update_plot()
+
+                    temp_img_path = os.path.join(
+                        os.path.dirname(fname),
+                        f'__temp_chart_{page_index}__.png'
+                    )
+                    temp_paths.append(temp_img_path)
+                    self.fig.savefig(
+                        temp_img_path,
+                        format='png',
+                        dpi=450,
+                        bbox_inches='tight',
+                        facecolor='#ffffff'
+                    )
+
+                    report_title = self.report_options.get(
+                        'report_title', 'Overcurrent Coordination Report'
+                    )
+                    story.append(Paragraph(report_title, title_style))
+                    story.append(Paragraph(f"<b>View:</b> {view_name}", metadata_style))
+                    for label, key in (
+                        ("System", "system"),
+                        ("Substation", "substation"),
+                        ("Feeder No.", "feeder_no"),
+                        ("Devices", "devices"),
+                        ("Author", "author"),
+                        ("Date", "date"),
+                    ):
+                        if self.report_options.get(key):
+                            story.append(Paragraph(
+                                f"<b>{label}:</b> {self.report_options.get(key)}",
+                                metadata_style
+                            ))
+                    story.append(Spacer(1, 0.15*inch))
+
+                    img_reader = ImageReader(temp_img_path)
+                    img_width, img_height = img_reader.getSize()
+                    target_width = doc.width
+                    target_height = target_width * (img_height / img_width)
+                    story.append(Image(
+                        temp_img_path, width=target_width, height=target_height
+                    ))
+                    story.append(Spacer(1, 0.15*inch))
+
+                    table = self._build_report_curve_table(styles)
+                    if table:
+                        story.append(Paragraph("Curve Parameters", styles['Heading2']))
+                        story.append(Spacer(1, 0.1*inch))
+                        story.append(table)
+
+                    if page_index < len(self.saved_views) - 1:
+                        story.append(PageBreak())
+
+                doc.build(story)
+            finally:
+                self._restore_report_state(original_state)
+                for temp_path in temp_paths:
+                    if os.path.exists(temp_path):
+                        os.remove(temp_path)
+
+            QMessageBox.information(self, "Saved", f"Report saved to {fname}")
+        except Exception as e:
+            QMessageBox.critical(self, "Error", f"Failed to generate report: {e}")
+
+    def _apply_saved_view_state(self, view_name, view_state):
+        """Apply a saved view without opening the recall dialog."""
+        self.current_view_title = view_name
+        self.xmin = view_state.get('xmin', 10)
+        self.xmax = view_state.get('xmax', 15000)
+        self.ymin = view_state.get('ymin', 0.01)
+        self.ymax = view_state.get('ymax', 15)
+        enabled_curve_ids = set(view_state.get('enabled_curve_ids', []))
+        for curve in self.curves_data:
+            curve['style']['enabled'] = curve.get('curve_id') in enabled_curve_ids
+
+    def _restore_report_state(self, state):
+        """Restore the interactive chart after report rendering."""
+        self.xmin, self.xmax, self.ymin, self.ymax = state['bounds']
+        self.current_view_title = state['title']
+        self.dark_mode = state['dark_mode']
+        for curve, enabled in zip(self.curves_data, state['enabled']):
+            curve['style']['enabled'] = enabled
+        self._sync_curve_list_checkboxes()
+        self.update_plot()
+
+    def _sync_curve_list_checkboxes(self):
+        """Synchronize curve visibility checkboxes with current curve state."""
+        for index in range(min(self.curves_listbox.count(), len(self.curves_data))):
+            widget = self.curves_listbox.itemWidget(self.curves_listbox.item(index))
+            checkbox = widget.findChild(QCheckBox) if widget else None
+            if checkbox:
+                checkbox.blockSignals(True)
+                checkbox.setChecked(
+                    self.curves_data[index]['style'].get('enabled', True)
+                )
+                checkbox.blockSignals(False)
+
+    def _build_report_curve_table(self, styles):
+        """Build the curve parameter table for the currently rendered view."""
+        non_italic_curves = [
+            (index, curve)
+            for index, curve in enumerate(self.curves_data)
+            if not curve['style'].get('is_separator')
+            and curve['style'].get('enabled', True)
+        ]
+
+        if non_italic_curves:
                 # Table header: Curve Name, Curve Type, CTR, Tap, Time Dial, Instant, Current In - A, Current In - Relay
                 # Use Paragraphs in cells to enable automatic wrapping
                 cell_style = ParagraphStyle('table_cell', parent=styles['Normal'], fontSize=7, leading=9, fontName='Helvetica', alignment=0)
@@ -2693,21 +2761,8 @@ class LogLogPlotter(QMainWindow):
                     # Columns 10-11 (SHIFTED) are merged in row 0
                     ('SPAN', (10, 0), (11, 0)),
                 ]))
-
-                story.append(Paragraph("Curve Parameters", styles['Heading2']))
-                story.append(Spacer(1, 0.1*inch))
-                story.append(table)
-            
-            # Build PDF
-            doc.build(story)
-            
-            # Clean up temporary image
-            if os.path.exists(temp_img_path):
-                os.remove(temp_img_path)
-            
-            QMessageBox.information(self, "Saved", f"Report saved to {fname}")
-        except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to generate report: {e}")
+                return table
+        return None
 
     def open_time_difference_dialog(self):
         """Open the Time Difference analysis dialog"""

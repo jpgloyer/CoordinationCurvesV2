@@ -1,6 +1,6 @@
-from PyQt5.QtWidgets import QListWidget, QListWidgetItem, QMenu, QInputDialog, QMessageBox
+from PyQt5.QtWidgets import QListWidget, QCheckBox
 from PyQt5.QtCore import Qt, QEvent
-from PyQt5.QtGui import QCursor
+from PyQt5.QtGui import QKeySequence
 
 
 class CurvesListWidget(QListWidget):
