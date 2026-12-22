@@ -1,0 +1,90 @@
+Coordination Curves Recovery Plan
+================================
+
+Goal
+----
+Protect in-progress work from application crashes without replacing the normal
+manual project-save workflow.
+
+Recovery file location
+----------------------
+Store recovery files beside the saved project file. For example:
+
+  C:\Projects\SubstationA\
+    Skidmore.json
+    Skidmore.ccv2.recovery.json
+    Skidmore.ccv2.recovery.previous.json
+    Skidmore.ccv2.recovery.2.json
+    Skidmore.ccv2.recovery.tmp
+
+Keep the latest recovery snapshot and two previous snapshots. Remove the
+temporary file after each successful atomic replacement.
+
+Unsaved projects
+---------------
+Until the user performs the first Save As, store recovery data in a user-writable
+temporary application-data location. After Save As, migrate future recovery
+snapshots beside the newly saved project file.
+
+Autosave behavior
+-----------------
+1. Mark the project dirty after chart changes, curve edits, relay edits, view
+   changes, deletions, and formatting changes.
+2. Save a recovery snapshot every 30-60 seconds while dirty.
+3. Optionally create an immediate snapshot after major structural operations,
+   such as adding, editing, or deleting curves and relays.
+4. Keep recovery saves separate from the user's manually saved project.
+
+Crash-safe writes
+-----------------
+1. Serialize and validate the complete project state.
+2. Write it to Skidmore.ccv2.recovery.tmp.
+3. Flush and close the temporary file.
+4. Atomically replace the oldest rolling slot.
+5. Rotate recovery snapshots only after the new snapshot is complete.
+
+Use the same atomic-write process for normal project saves so a failed save does
+not corrupt the previous valid project file.
+
+Startup recovery
+----------------
+1. Detect the recovery snapshot associated with an opened project.
+2. Compare its timestamp with the project file.
+3. If the recovery snapshot is newer, offer:
+   - Recover project
+   - Open saved project
+   - Discard recovery
+4. If the newest snapshot is invalid, try the previous valid snapshot.
+5. Clearly label recovered work and require a normal Save to establish the
+   recovered state as the official project.
+
+Unexpected exception handling
+-----------------------------
+Install an application-level exception handler that:
+
+1. Attempts one final recovery snapshot.
+2. Records the traceback in a local log.
+3. Displays a concise error dialog with the recovery save status.
+4. Exits without replacing the normal project file.
+
+Normal close behavior
+---------------------
+- Preserve recovery snapshots for manual recovery even after a clean close.
+- Store recovery metadata indicating a clean shutdown.
+- Do not prompt for recovery from a cleanly closed session unless the recovery
+  snapshot is newer than the project file.
+
+Validation
+----------
+- Version recovery files with the project format.
+- Validate required top-level fields before accepting recovery.
+- Ensure relay references, curve parameters, and view references are valid.
+- Preserve invalid snapshots for diagnosis rather than loading partial data.
+
+Future implementation notes
+---------------------------
+- Prefer a QTimer for periodic recovery snapshots.
+- Write recovery snapshots off the main UI path if report/project data becomes
+  large enough to cause noticeable pauses.
+- Add tests for abrupt interruption, corrupted latest snapshots, stale snapshots,
+  unsaved-project migration, and atomic save failure.

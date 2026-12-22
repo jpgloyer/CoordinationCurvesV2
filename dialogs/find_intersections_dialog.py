@@ -1,6 +1,8 @@
-from PyQt5.QtWidgets import QDialog, QFormLayout, QLineEdit, QSpinBox, QPushButton, QMessageBox, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import (
+    QAbstractItemView, QDialog, QLabel, QPushButton, QTableWidget,
+    QTableWidgetItem, QVBoxLayout
+)
 from PyQt5.QtCore import Qt
-import numpy as np
 
 
 class FindIntersectionsDialog(QDialog):
@@ -25,14 +27,23 @@ class FindIntersectionsDialog(QDialog):
         self.results_label.setVisible(False)
         main_layout.addWidget(self.results_label)
         
-        self.results_form = QFormLayout()
-        self.results_widget = QWidget()
-        self.results_widget.setLayout(self.results_form)
-        self.results_scroll = QScrollArea()
-        self.results_scroll.setWidget(self.results_widget)
-        self.results_scroll.setWidgetResizable(True)
-        self.results_scroll.setVisible(False)
-        main_layout.addWidget(self.results_scroll)
+        self.results_table = QTableWidget()
+        self.results_table.setColumnCount(5)
+        self.results_table.setHorizontalHeaderLabels([
+            "Curve 1", "Curve 2", "Current (A)", "Time (s)", "Marker"
+        ])
+        self.results_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.results_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.results_table.verticalHeader().setVisible(False)
+        self.results_table.setVisible(False)
+        header = self.results_table.horizontalHeader()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, header.Stretch)
+        header.setSectionResizeMode(1, header.Stretch)
+        header.setSectionResizeMode(2, header.ResizeToContents)
+        header.setSectionResizeMode(3, header.ResizeToContents)
+        header.setSectionResizeMode(4, header.ResizeToContents)
+        main_layout.addWidget(self.results_table)
         
         # Close button
         close_btn = QPushButton("Close")
@@ -53,31 +64,69 @@ class FindIntersectionsDialog(QDialog):
         self.intersections_data = intersections_data
         
         # Clear previous results
-        while self.results_form.count():
-            self.results_form.removeRow(0)
+        self.results_table.setRowCount(0)
         
         # Display results
         if intersections_data:
             self.results_label.setText(f"Found {len(intersections_data)} intersection point(s):")
             self.results_label.setVisible(True)
-            self.results_scroll.setVisible(True)
+            self.results_table.setVisible(True)
             
-            for i, (x, y, curve1_name, curve2_name) in enumerate(sorted(intersections_data), 1):
-                pair_label = QLabel(f"{curve1_name} ∩ {curve2_name}")
-                pair_label.setStyleSheet("font-weight: bold;")
-                self.results_form.addRow(f"Intersection {i}:", pair_label)
-                
-                x_field = QLineEdit()
-                x_field.setText(f"{x:.6f}")
-                x_field.setReadOnly(True)
-                
-                y_field = QLineEdit()
-                y_field.setText(f"{y:.6f}")
-                y_field.setReadOnly(True)
-                
-                self.results_form.addRow("  Current (A):", x_field)
-                self.results_form.addRow("  Time (S):", y_field)
+            for x, y, curve1_name, curve2_name in sorted(intersections_data):
+                row = self.results_table.rowCount()
+                self.results_table.insertRow(row)
+                self.results_table.setItem(row, 0, QTableWidgetItem(curve1_name))
+                self.results_table.setItem(row, 1, QTableWidgetItem(curve2_name))
+
+                current_item = QTableWidgetItem(f"{x:.0f}")
+                current_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                self.results_table.setItem(row, 2, current_item)
+
+                time_item = QTableWidgetItem(f"{y:.2f}")
+                time_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                self.results_table.setItem(row, 3, time_item)
+
+                marker_button = QPushButton("Add Marker")
+                marker_button.setFixedHeight(26)
+                marker_button.setStyleSheet(
+                    "padding: 2px 10px; min-height: 0px;"
+                )
+                marker_button.clicked.connect(
+                    lambda checked=False, point=(x, y, curve1_name, curve2_name),
+                           button=marker_button: self.add_marker(point, button)
+                )
+                self.results_table.setCellWidget(row, 4, marker_button)
+                self.results_table.setRowHeight(row, 30)
         else:
             self.results_label.setText("No intersections found in the selected region.")
             self.results_label.setVisible(True)
-            self.results_scroll.setVisible(False)
+            self.results_table.setVisible(False)
+
+    def add_marker(self, intersection, button):
+        """Add a plot marker for an intersection result."""
+        if not self.parent_window:
+            return
+
+        x, y, curve1_name, curve2_name = intersection
+        marker_name = f"({x:.0f} A, {y:.2f} s)"
+        marker_curve = {
+            'points': [(x, y)],
+            'style': {
+                'name': marker_name,
+                'line_style': '-',
+                'marker_style': 'x',
+                'marker_size': 9,
+                'color': '#d62728',
+                'is_marker': True,
+                'enabled': True
+            },
+            'params': {
+                'data_source': 'Intersection'
+            },
+            'curve_id': self.parent_window.generate_curve_id()
+        }
+        self.parent_window.insert_curve_at(
+            len(self.parent_window.curves_data), marker_curve
+        )
+        button.setText("Added")
+        button.setEnabled(False)

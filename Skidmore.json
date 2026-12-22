@@ -1,0 +1,199 @@
+{
+  "curves": [],
+  "chart_settings": {
+    "grid_enabled": true,
+    "grid_alpha": 0.3,
+    "xmin": 10.0,
+    "xmax": 14519.566805668313,
+    "ymin": 0.10008017318989904,
+    "ymax": 13.010491288114128,
+    "title_fontsize": 18,
+    "label_fontsize": 14,
+    "tick_fontsize": 11,
+    "legend_fontsize": 11
+  },
+  "report_options": {},
+  "saved_views": {},
+  "relays_data": [
+    {
+      "name": "21P-T",
+      "data_source": "",
+      "curve_type": "SEL-U3",
+      "ctr": 120.0,
+      "tap": 0.66,
+      "timedial": 3.7,
+      "instant": 6.48,
+      "relay_id": "7a5232f4-069b-4058-8046-b0081addb57d"
+    },
+    {
+      "name": "21P-MV",
+      "data_source": "",
+      "curve_type": "SEL-U1",
+      "ctr": 120.0,
+      "tap": 0.33,
+      "timedial": 2.2,
+      "instant": 9.0,
+      "relay_id": "e4d4ac54-311e-4fda-a9d3-4875c159a82c"
+    },
+    {
+      "name": "21P-M",
+      "data_source": "",
+      "curve_type": "SEL-U3",
+      "ctr": 120.0,
+      "tap": 0.66,
+      "timedial": 3.75,
+      "instant": 12.13,
+      "relay_id": "4ba96159-0f50-40df-9487-714e711ff600"
+    },
+    {
+      "name": "21P-CD",
+      "data_source": "",
+      "curve_type": "SEL-U3",
+      "ctr": 120.0,
+      "tap": 0.66,
+      "timedial": 2.7,
+      "instant": 6.14,
+      "relay_id": "396e756a-7832-47b1-b2d5-f28068a712b7"
+    },
+    {
+      "name": "21P-N (Tarkio)",
+      "data_source": "",
+      "curve_type": "SEL-U3",
+      "ctr": 240.0,
+      "tap": 1.0,
+      "timedial": 1.5,
+      "instant": 5.2,
+      "relay_id": "e384eff9-8d32-49e7-bf1e-b599a2543de8"
+    },
+    {
+      "name": "21P-AR (Tarkio)",
+      "data_source": "",
+      "curve_type": "SEL-U3",
+      "ctr": 240.0,
+      "tap": 0.95,
+      "timedial": 1.0,
+      "instant": 3.63,
+      "relay_id": "aa6490f3-d23b-4b14-8ff3-5a1d12ab0f17"
+    }
+  ],
+  "curves_data": [
+    {
+      "points": [],
+      "style": {
+        "name": "21P-T",
+        "line_style": "-",
+        "marker_size": 1,
+        "marker_style": "o",
+        "color": "#ff0000",
+        "enabled": true
+      },
+      "params": {
+        "curve_name": "21P-T",
+        "data_source": "",
+        "curve_type": "SEL-U3",
+        "ctr": 120.0,
+        "tap": 0.66,
+        "timedial": 3.7,
+        "instant": 6.48,
+        "density": 50,
+        "current_a": 1.0,
+        "current_relay": 1.0,
+        "max_x": null,
+        "relay_id": "7a5232f4-069b-4058-8046-b0081addb57d"
+      },
+      "curve_id": "52a7ef64-3e3f-4bd8-8e0d-0a28dfcd5180"
+    },
+    {
+      "points": [],
+      "style": {
+        "name": "Min Fault",
+        "line_style": "-",
+        "marker_size": 1,
+        "marker_style": "None",
+        "color": "#1f77b4",
+        "is_line": true,
+        "enabled": true
+      },
+      "params": {
+        "curve_type": "Line",
+        "orientation": "vertical",
+        "value": 283.0,
+        "data_source": "",
+        "curve_name": "Min Fault"
+      },
+      "curve_id": "ac6ca880-c3a1-486d-a5a6-22040904335c"
+    },
+    {
+      "points": [],
+      "style": {
+        "name": "Max Fault",
+        "line_style": "-",
+        "marker_size": 1,
+        "marker_style": "None",
+        "color": "#ff7f0e",
+        "is_line": true,
+        "enabled": true
+      },
+      "params": {
+        "curve_type": "Line",
+        "orientation": "vertical",
+        "value": 580.0,
+        "data_source": "",
+        "curve_name": "Max Fault"
+      },
+      "curve_id": "8917c9e8-4dc5-47f8-8316-09f38d987bd0"
+    },
+    {
+      "points": [],
+      "style": {
+        "name": "21P-N (Tarkio)",
+        "line_style": "-",
+        "marker_size": 1,
+        "marker_style": "o",
+        "color": "#000000",
+        "enabled": true
+      },
+      "params": {
+        "curve_name": "21P-N (Tarkio)",
+        "data_source": "",
+        "curve_type": "SEL-U3",
+        "ctr": 240.0,
+        "tap": 1.0,
+        "timedial": 1.5,
+        "instant": 5.2,
+        "density": 50,
+        "current_a": 534.0,
+        "current_relay": 2535.0,
+        "max_x": null,
+        "relay_id": "e384eff9-8d32-49e7-bf1e-b599a2543de8"
+      },
+      "curve_id": "2eb01ea6-6ebd-4edb-bd41-838fd040f8fb"
+    },
+    {
+      "points": [],
+      "style": {
+        "name": "21P-AR (Tarkio)",
+        "line_style": "-",
+        "marker_size": 1,
+        "marker_style": "o",
+        "color": "#000000",
+        "enabled": true
+      },
+      "params": {
+        "curve_name": "21P-AR (Tarkio)",
+        "data_source": "",
+        "curve_type": "SEL-U3",
+        "ctr": 240.0,
+        "tap": 0.95,
+        "timedial": 1.0,
+        "instant": 3.63,
+        "density": 50,
+        "current_a": 534.0,
+        "current_relay": 1047.0,
+        "max_x": null,
+        "relay_id": "aa6490f3-d23b-4b14-8ff3-5a1d12ab0f17"
+      },
+      "curve_id": "da2e387a-b500-47b9-98ac-70257e5db83f"
+    }
+  ]
+}

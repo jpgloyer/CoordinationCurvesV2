@@ -168,6 +168,149 @@ QLabel[section="true"] {
 }
 """
 
+DARK_APPLICATION_STYLE = """
+QWidget {
+    color: #e4eaf2;
+    font-family: "Segoe UI";
+    font-size: 10pt;
+    background: #1f242c;
+}
+QMainWindow, QDialog {
+    background: #1f242c;
+}
+QMenuBar {
+    background: #252b34;
+    border-bottom: 1px solid #3a424e;
+    padding: 2px 6px;
+}
+QMenuBar::item {
+    padding: 6px 10px;
+    background: transparent;
+}
+QMenuBar::item:selected {
+    background: #37475b;
+    border-radius: 4px;
+}
+QMenu {
+    background: #252b34;
+    border: 1px solid #46515f;
+    padding: 5px;
+}
+QMenu::item {
+    padding: 7px 28px 7px 10px;
+}
+QMenu::item:selected {
+    background: #37475b;
+}
+QPushButton {
+    min-height: 30px;
+    padding: 5px 13px;
+    color: #e4eaf2;
+    background: #303741;
+    border: 1px solid #4b5664;
+    border-radius: 5px;
+    font-weight: 600;
+}
+QPushButton:hover {
+    background: #3a4451;
+    border-color: #6f8eaf;
+}
+QPushButton:pressed {
+    background: #263544;
+}
+QPushButton:focus {
+    border-color: #69a5de;
+}
+QPushButton:disabled {
+    color: #7f8995;
+    background: #292f38;
+}
+QPushButton[primary="true"] {
+    color: #ffffff;
+    background: #347fbd;
+    border-color: #347fbd;
+}
+QPushButton[primary="true"]:hover {
+    background: #4392d0;
+    border-color: #4392d0;
+}
+QPushButton[danger="true"] {
+    color: #ff9e9e;
+}
+QLineEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {
+    min-height: 26px;
+    color: #edf2f8;
+    background: #292f38;
+    border: 1px solid #4b5664;
+    border-radius: 4px;
+    padding: 3px 7px;
+    selection-background-color: #347fbd;
+}
+QLineEdit:focus, QTextEdit:focus, QSpinBox:focus,
+QDoubleSpinBox:focus, QComboBox:focus {
+    border-color: #69a5de;
+}
+QListWidget, QTableWidget {
+    color: #e4eaf2;
+    background: #252b34;
+    border: 1px solid #46515f;
+    border-radius: 6px;
+    padding: 4px;
+    outline: none;
+    gridline-color: #3d4652;
+}
+QListWidget::item {
+    min-height: 28px;
+    border-radius: 4px;
+    padding: 2px;
+}
+QListWidget::item:selected, QTableWidget::item:selected {
+    color: #eef6ff;
+    background: #3a526b;
+    border: 1px solid #5b7d9f;
+}
+QHeaderView::section {
+    color: #e4eaf2;
+    background: #303741;
+    border: 1px solid #46515f;
+    padding: 4px;
+}
+QTabWidget::pane {
+    background: #252b34;
+    border: 1px solid #46515f;
+}
+QTabBar::tab {
+    min-width: 82px;
+    min-height: 28px;
+    padding: 7px 10px;
+    color: #b8c2cf;
+    background: #303741;
+    border: 1px solid #46515f;
+}
+QTabBar::tab:selected {
+    color: #8ec8ff;
+    background: #252b34;
+    font-weight: 600;
+}
+QTabBar::tab:hover:!selected {
+    background: #3a4451;
+}
+QSplitter::handle {
+    background: #3a424e;
+}
+QStatusBar {
+    background: #252b34;
+    color: #aab6c4;
+    border-top: 1px solid #46515f;
+}
+QLabel[section="true"] {
+    color: #dce5ef;
+    font-size: 11pt;
+    font-weight: 600;
+    padding-top: 6px;
+}
+"""
+
 
 def clockwise_tab_icon(text, font, color):
     """Create a clockwise-rotated tab label for use as a tab icon."""
@@ -188,10 +331,11 @@ def clockwise_tab_icon(text, font, color):
 class LogLogPlotter(QMainWindow):
     def __init__(self):
         super().__init__()
+        self.dark_mode = True
         application = QApplication.instance()
         if application:
             application.setStyle("Fusion")
-            application.setStyleSheet(APPLICATION_STYLE)
+            application.setStyleSheet(DARK_APPLICATION_STYLE)
         self._set_project_window_title()
         
         # Check if a project file was provided as command-line argument
@@ -427,6 +571,7 @@ class LogLogPlotter(QMainWindow):
             )
             self.left_tabs.setTabIcon(index, icon)
             self.left_tabs.setTabText(index, "")
+        self._refresh_tab_icons()
 
         main_splitter.addWidget(self.left_tabs)
 
@@ -466,7 +611,7 @@ class LogLogPlotter(QMainWindow):
         top_button_layout.addWidget(self.reset_zoom_button)
 
         self.fig = Figure(figsize=(6, 5), dpi=100)
-        self.fig.patch.set_facecolor("#ffffff")
+        self.fig.patch.set_facecolor("#1f242c")
         self.ax = self.fig.add_subplot(111)
         self.fig.subplots_adjust(left=0.105, right=0.975, bottom=0.14, top=0.89)
         self.ax.set_xlabel("Current (A)", fontsize=self.label_fontsize)
@@ -1048,6 +1193,48 @@ class LogLogPlotter(QMainWindow):
         exit_action = file_menu.addAction("Exit")
         exit_action.setShortcut("Alt+F4")
         exit_action.triggered.connect(self.close)
+
+        view_menu = menubar.addMenu("View")
+        self.dark_mode_action = view_menu.addAction("Dark Mode")
+        self.dark_mode_action.setCheckable(True)
+        self.dark_mode_action.setChecked(self.dark_mode)
+        self.dark_mode_action.toggled.connect(self.set_dark_mode)
+
+    def set_dark_mode(self, enabled):
+        """Toggle the application and chart dark theme."""
+        self.dark_mode = bool(enabled)
+        application = QApplication.instance()
+        if application:
+            application.setStyleSheet(
+                DARK_APPLICATION_STYLE if self.dark_mode else APPLICATION_STYLE
+            )
+        self._refresh_tab_icons()
+        if hasattr(self, 'ax'):
+            self.update_plot()
+
+    def _refresh_tab_icons(self):
+        """Rebuild rotated tab icons with theme-appropriate colors."""
+        if not hasattr(self, 'left_tabs'):
+            return
+        tab_bar = self.left_tabs.tabBar()
+        tab_font = tab_bar.font()
+        normal_color = "#b8c2cf" if self.dark_mode else "#58677a"
+        selected_color = "#8ec8ff" if self.dark_mode else "#1f5e9c"
+        tab_bar.setIconSize(QSize(24, 80))
+        for index in range(self.left_tabs.count()):
+            text = tab_bar.tabData(index) or self.left_tabs.tabText(index)
+            tab_bar.setTabData(index, text)
+            icon = QIcon()
+            icon.addPixmap(
+                clockwise_tab_icon(text, tab_font, normal_color),
+                QIcon.Normal
+            )
+            icon.addPixmap(
+                clockwise_tab_icon(text, tab_font, selected_color),
+                QIcon.Selected
+            )
+            self.left_tabs.setTabIcon(index, icon)
+            self.left_tabs.setTabText(index, "")
     
     def keyPressEvent(self, event):
         """Handle keyboard events: Ctrl+P = generate report"""
@@ -1842,6 +2029,17 @@ class LogLogPlotter(QMainWindow):
             
             # Determine color
             color = style['color'] if style['color'] else None
+            if self.dark_mode and color:
+                try:
+                    curve_color = QColor(color)
+                    hue, saturation, value, alpha = curve_color.getHsv()
+                    if value < 140:
+                        curve_color.setHsv(
+                            max(hue, 0), saturation, 140, alpha
+                        )
+                        color = curve_color.name()
+                except Exception:
+                    pass
             
             # Determine linewidth: bold (3) if selected (but never for lines), normal (1.5) otherwise
             is_line = style.get('is_line', False)
@@ -1859,12 +2057,21 @@ class LogLogPlotter(QMainWindow):
             fontsize=self.title_fontsize,
             pad=14
         )
-        self.ax.set_facecolor("#fbfcfe")
-        self.ax.title.set_color("#243247")
-        self.ax.xaxis.label.set_color("#405066")
-        self.ax.yaxis.label.set_color("#405066")
+        self.fig.patch.set_facecolor("#1f242c" if self.dark_mode else "#ffffff")
+        chart_background = "#252b34" if self.dark_mode else "#fbfcfe"
+        chart_text = "#e4eaf2" if self.dark_mode else "#243247"
+        axis_text = "#c3ceda" if self.dark_mode else "#405066"
+        spine_color = "#637080" if self.dark_mode else "#8b97a7"
+        tick_color = "#bdc8d5" if self.dark_mode else "#526176"
+        major_grid = "#596575" if self.dark_mode else "#b9c5d3"
+        minor_grid = "#46515e" if self.dark_mode else "#ccd5df"
+
+        self.ax.set_facecolor(chart_background)
+        self.ax.title.set_color(chart_text)
+        self.ax.xaxis.label.set_color(axis_text)
+        self.ax.yaxis.label.set_color(axis_text)
         for spine in self.ax.spines.values():
-            spine.set_color("#8b97a7")
+            spine.set_color(spine_color)
             spine.set_linewidth(0.9)
 
         # Label logarithmic subdivisions on the Y axis. X-axis subdivisions
@@ -1886,7 +2093,7 @@ class LogLogPlotter(QMainWindow):
             axis='both',
             which='major',
             labelsize=self.tick_fontsize,
-            colors="#526176",
+            colors=tick_color,
             length=6,
             width=1
         )
@@ -1894,16 +2101,17 @@ class LogLogPlotter(QMainWindow):
             axis='both',
             which='minor',
             labelsize=self.tick_fontsize,
+            colors=tick_color,
             length=3,
             width=0.8
         )
         
         if self.grid_enabled:
-            self.ax.grid(True, which="major", color="#b9c5d3", alpha=self.grid_alpha)
+            self.ax.grid(True, which="major", color=major_grid, alpha=self.grid_alpha)
             self.ax.grid(
                 True,
                 which="minor",
-                color="#ccd5df",
+                color=minor_grid,
                 alpha=self.grid_alpha * 0.45
             )
         else:
@@ -1920,11 +2128,13 @@ class LogLogPlotter(QMainWindow):
                 fontsize=self.legend_fontsize,
                 loc='upper left',
                 frameon=True,
-                facecolor="#ffffff",
-                edgecolor="#d5dde8",
+                facecolor="#303741" if self.dark_mode else "#ffffff",
+                edgecolor="#566272" if self.dark_mode else "#d5dde8",
                 framealpha=0.96
             )
             legend.get_frame().set_linewidth(0.8)
+            for text in legend.get_texts():
+                text.set_color(chart_text)
         self.fig.subplots_adjust(left=0.105, right=0.975, bottom=0.14, top=0.89)
         self.canvas.draw()
 
@@ -2262,7 +2472,22 @@ class LogLogPlotter(QMainWindow):
         try:
             # Save to temporary file (reportlab needs a file path) at higher DPI
             temp_img_path = os.path.join(os.path.dirname(fname), '__temp_chart__.png')
-            self.fig.savefig(temp_img_path, format='png', dpi=450, bbox_inches='tight')
+            display_dark_mode = self.dark_mode
+            try:
+                if display_dark_mode:
+                    self.dark_mode = False
+                    self.update_plot()
+                self.fig.savefig(
+                    temp_img_path,
+                    format='png',
+                    dpi=450,
+                    bbox_inches='tight',
+                    facecolor='#ffffff'
+                )
+            finally:
+                if display_dark_mode:
+                    self.dark_mode = True
+                    self.update_plot()
             
             # Create PDF
             doc = SimpleDocTemplate(fname, pagesize=letter,

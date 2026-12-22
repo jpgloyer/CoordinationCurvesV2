@@ -439,7 +439,20 @@ class TimeDifferenceDialog(QDialog):
         
         # Add to parent's curves
         if self.parent_window:
-            line_name = f"Time Diff @ {x_target}A = {self.result:.6f}S"
+            curve1_name = self.curves_data[curve1_idx].get('style', {}).get(
+                'name', f'Curve {curve1_idx + 1}'
+            )
+            curve2_name = self.curves_data[curve2_idx].get('style', {}).get(
+                'name', f'Curve {curve2_idx + 1}'
+            )
+            if y1 >= y2:
+                top_curve_name, bottom_curve_name = curve1_name, curve2_name
+            else:
+                top_curve_name, bottom_curve_name = curve2_name, curve1_name
+            line_name = (
+                f"{top_curve_name} - {bottom_curve_name} "
+                f"@ {x_target:.0f} A = {self.result:.2f} S"
+            )
             new_curve = {
                 'points': line_curve,
                 'style': {
