@@ -1,7 +1,36 @@
-from PyQt5.QtWidgets import QDialog, QFormLayout, QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPushButton, QMessageBox, QVBoxLayout, QHBoxLayout, QLabel, QTextEdit, QStackedWidget, QWidget, QRadioButton, QCheckBox
+from PyQt5.QtWidgets import (
+    QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QFrame,
+    QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QRadioButton,
+    QScrollArea, QSpinBox, QStackedWidget, QTextEdit, QVBoxLayout, QWidget
+)
 from PyQt5.QtCore import Qt
 import json
 import numpy as np
+
+
+class CurveTypeOption(QFrame):
+    def __init__(self, radio_button, description, parent=None):
+        super().__init__(parent)
+        self.radio_button = radio_button
+        self.setProperty("curveOption", True)
+        self.setMinimumHeight(92)
+
+        card_layout = QVBoxLayout()
+        card_layout.setContentsMargins(16, 12, 16, 12)
+        card_layout.setSpacing(4)
+        radio_button.setProperty("curveOptionTitle", True)
+        card_layout.addWidget(radio_button)
+        helper = QLabel(description)
+        helper.setProperty("helperText", True)
+        helper.setWordWrap(True)
+        helper.setContentsMargins(24, 0, 0, 0)
+        card_layout.addWidget(helper)
+        self.setLayout(card_layout)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.radio_button.setChecked(True)
+        super().mousePressEvent(event)
 
 
 class AddCurveDialog(QDialog):
@@ -11,7 +40,7 @@ class AddCurveDialog(QDialog):
     def __init__(self, parent=None, relays=None):
         super().__init__(parent)
         self.setWindowTitle("Add Curve")
-        self.setGeometry(300, 300, 600, 420)
+        self.resize(680, 640)
 
         self.selected_type = 'Custom'
         self.result_text = ''
@@ -19,27 +48,59 @@ class AddCurveDialog(QDialog):
         self.relays = relays or []
 
         main_layout = QVBoxLayout()
+        main_layout.setContentsMargins(24, 20, 24, 18)
+        main_layout.setSpacing(16)
 
         self.stack = QStackedWidget()
 
         # Page 0: select type
         page0 = QWidget()
         p0_layout = QVBoxLayout()
-        p0_layout.addWidget(QLabel("Select curve type:"))
+        p0_layout.setContentsMargins(4, 8, 4, 8)
+        p0_layout.setSpacing(12)
+        heading = QLabel("Add a Curve")
+        heading.setProperty("dialogHeading", True)
+        p0_layout.addWidget(heading)
+        intro = QLabel("Choose the type of curve you want to create.")
+        intro.setProperty("helperText", True)
+        p0_layout.addWidget(intro)
+        p0_layout.addSpacing(8)
+
         self.rb_custom = QRadioButton("Custom")
         self.rb_SEL = QRadioButton("SEL")
-        self.rb_custom.setChecked(True)
-        p0_layout.addWidget(self.rb_custom)
-        p0_layout.addWidget(self.rb_SEL)
-        # New option: Transformer Damage Curve
         self.rb_tdc = QRadioButton("Transformer Damage Curve")
-        p0_layout.addWidget(self.rb_tdc)
+        self.curve_type_group = QButtonGroup(self)
+        self.curve_type_group.addButton(self.rb_custom)
+        self.curve_type_group.addButton(self.rb_SEL)
+        self.curve_type_group.addButton(self.rb_tdc)
+        self.rb_custom.setChecked(True)
+        p0_layout.addWidget(self._curve_type_option(
+            self.rb_custom,
+            "Enter individual current and time coordinate pairs."
+        ))
+        p0_layout.addWidget(self._curve_type_option(
+            self.rb_SEL,
+            "Generate an SEL inverse-time curve, optionally from a saved relay."
+        ))
+        p0_layout.addWidget(self._curve_type_option(
+            self.rb_tdc,
+            "Generate a transformer damage curve from equipment ratings."
+        ))
+        p0_layout.addStretch()
         page0.setLayout(p0_layout)
         self.stack.addWidget(page0)
 
         # Page 1: custom entry (x,y)
         page1 = QWidget()
         p1_layout = QVBoxLayout()
+        p1_layout.setContentsMargins(4, 4, 4, 4)
+        p1_layout.setSpacing(10)
+        title = QLabel("Custom Curve")
+        title.setProperty("dialogHeading", True)
+        p1_layout.addWidget(title)
+        p1_hint = QLabel("Enter one current/time coordinate pair per line.")
+        p1_hint.setProperty("helperText", True)
+        p1_layout.addWidget(p1_hint)
         # Curve name entry for Custom
         self.custom_name_edit = QLineEdit()
         self.custom_name_edit.setPlaceholderText("Curve Name")
@@ -48,7 +109,12 @@ class AddCurveDialog(QDialog):
         self.custom_data_source = QLineEdit()
         p1_layout.addWidget(QLabel("Data Source:"))
         p1_layout.addWidget(self.custom_data_source)
-        p1_layout.addWidget(QLabel("Enter coordinates (one per line). Use 'x,y' or 'x y'."))
+        coordinates_label = QLabel("Coordinates:")
+        coordinates_label.setProperty("section", True)
+        p1_layout.addWidget(coordinates_label)
+        coordinate_hint = QLabel("Use “x,y” or “x y”, one pair per line.")
+        coordinate_hint.setProperty("helperText", True)
+        p1_layout.addWidget(coordinate_hint)
         self.custom_text = QTextEdit()
         self.custom_text.setPlaceholderText("1,10\n2,20\n3,30")
         p1_layout.addWidget(self.custom_text)
@@ -56,8 +122,16 @@ class AddCurveDialog(QDialog):
         self.stack.addWidget(page1)
 
         # Page 2: SEL entry (Curve Name, Curve Type, CTR, Tap, TimeDial, Instant Trip, Point Density)
-        page2 = QWidget()
+        page2 = QScrollArea()
+        page2.setWidgetResizable(True)
+        page2_content = QWidget()
         p2_layout = QFormLayout()
+        p2_layout.setContentsMargins(4, 4, 8, 4)
+        p2_layout.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        p2_layout.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        p2_title = QLabel("SEL Curve")
+        p2_title.setProperty("dialogHeading", True)
+        p2_layout.addRow(p2_title)
         self.relay_combo = QComboBox()
         self.relay_combo.addItem("Manual Entry", None)
         for relay in self.relays:
@@ -162,12 +236,19 @@ class AddCurveDialog(QDialog):
         comp_factors_group.setLayout(comp_layout)
         p2_layout.addRow("Compensation Factors:", comp_factors_group)
 
-        page2.setLayout(p2_layout)
+        page2_content.setLayout(p2_layout)
+        page2.setWidget(page2_content)
         self.stack.addWidget(page2)
 
         # Page 3: Transformer Damage Curve inputs
         page3 = QWidget()
         p3_layout = QFormLayout()
+        p3_layout.setContentsMargins(4, 4, 4, 4)
+        p3_layout.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        p3_layout.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        p3_title = QLabel("Transformer Damage Curve")
+        p3_title.setProperty("dialogHeading", True)
+        p3_layout.addRow(p3_title)
         # Curve Name (text allowed)
         self.tdc_name_edit = QLineEdit()
         p3_layout.addRow("Curve Name:", self.tdc_name_edit)
@@ -214,6 +295,7 @@ class AddCurveDialog(QDialog):
         self.finish_btn.clicked.connect(self.on_finish)
         self.cancel_btn.clicked.connect(self.reject)
         nav_layout.addWidget(self.back_btn)
+        nav_layout.addStretch()
         nav_layout.addWidget(self.next_btn)
         nav_layout.addWidget(self.finish_btn)
         nav_layout.addWidget(self.cancel_btn)
@@ -223,6 +305,11 @@ class AddCurveDialog(QDialog):
         self.setLayout(main_layout)
         self.cancel_btn.setFocus()  # Set default focus to Cancel button
         self.update_nav()
+
+    @staticmethod
+    def _curve_type_option(radio_button, description):
+        """Build a compact option row for the curve type selector."""
+        return CurveTypeOption(radio_button, description)
 
     def selected_relay(self):
         relay_id = self.relay_combo.currentData()
@@ -266,10 +353,12 @@ class AddCurveDialog(QDialog):
 
     def update_nav(self):
         idx = self.stack.currentIndex()
-        self.back_btn.setEnabled(idx != 0)
+        self.back_btn.setVisible(idx != 0)
         # Next only visible on selection page
         self.next_btn.setVisible(idx == 0)
         self.finish_btn.setVisible(idx != 0)
+        self.next_btn.setProperty("primary", True)
+        self.finish_btn.setProperty("primary", True)
 
     def on_next(self):
         # Move to the appropriate page based on selection

@@ -167,6 +167,28 @@ QLabel[section="true"] {
     font-weight: 600;
     padding-top: 6px;
 }
+QLabel[dialogHeading="true"] {
+    color: #243247;
+    font-size: 17pt;
+    font-weight: 600;
+}
+QLabel[helperText="true"] {
+    color: #68768a;
+    font-size: 9pt;
+}
+QFrame[curveOption="true"] {
+    background: #ffffff;
+    border: 1px solid #d5dde8;
+    border-radius: 7px;
+}
+QFrame[curveOption="true"]:hover {
+    background: #f7faff;
+    border-color: #8ca8ca;
+}
+QRadioButton[curveOptionTitle="true"] {
+    font-size: 11pt;
+    font-weight: 600;
+}
 """
 
 DARK_APPLICATION_STYLE = """
@@ -309,6 +331,32 @@ QLabel[section="true"] {
     font-size: 11pt;
     font-weight: 600;
     padding-top: 6px;
+}
+QLabel[dialogHeading="true"] {
+    color: #eef4fa;
+    font-size: 17pt;
+    font-weight: 600;
+    background: transparent;
+}
+QLabel[helperText="true"] {
+    color: #aab6c4;
+    font-size: 9pt;
+    background: transparent;
+}
+QFrame[curveOption="true"] {
+    background: #252b34;
+    border: 1px solid #46515f;
+    border-radius: 7px;
+}
+QFrame[curveOption="true"]:hover {
+    background: #303a46;
+    border-color: #6f8eaf;
+}
+QRadioButton[curveOptionTitle="true"] {
+    color: #edf2f8;
+    background: transparent;
+    font-size: 11pt;
+    font-weight: 600;
 }
 """
 
@@ -2722,12 +2770,12 @@ class LogLogPlotter(QMainWindow):
                 # Use Paragraphs in cells to enable automatic wrapping
                 cell_style = ParagraphStyle('table_cell', parent=styles['Normal'], fontSize=8, leading=10, fontName='Helvetica', alignment=0)
                 cell_center_style = ParagraphStyle('table_cell_center', parent=styles['Normal'], fontSize=8, leading=10, fontName='Helvetica', alignment=2)
-                header_style = ParagraphStyle('table_header', parent=styles['Heading5'], fontSize=8, leading=10, fontName='Helvetica-Bold', alignment=1, textColor=colors.white)
+                header_style = ParagraphStyle('table_header', parent=styles['Heading5'], fontSize=7.5, leading=9, fontName='Helvetica-Bold', alignment=1, textColor=colors.white)
 
                 # Create table with new header row (row 0) and sub-headers (row 1)
                 # Row 0: Merged cells for columns 1,2,3,4-5,6; independent cells for 7,8,9; merged for 10-11
                 # Row 1: Original headers split appropriately
-                top_headers = ['CURVE NAME', 'CURVE TYPE', 'CTR', 'TAP', '', 'TIME DIAL', 'INSTANT', '', 'CURRENT IN.', '', 'SHIFTED', '']
+                top_headers = ['CURVE NAME', 'TYPE', 'CTR', 'TAP', '', 'TIME DIAL', 'INSTANT', '', 'CURRENT IN.', '', 'SHIFTED', '']
                 sub_headers = ['', '', '', 'SEC.', 'PRI.', '', 'SEC.', 'PRI.', 'A', 'RELAY', 'TAP', 'INST.']
                 
                 table_data = [
@@ -2832,7 +2880,7 @@ class LogLogPlotter(QMainWindow):
 
                 # Column widths chosen to fit a single page
                 col_widths = [
-                    1.62*inch, 0.55*inch, 0.38*inch, 0.48*inch,
+                    1.49*inch, 0.62*inch, 0.44*inch, 0.48*inch,
                     0.55*inch, 0.48*inch, 0.48*inch, 0.62*inch,
                     0.55*inch, 0.62*inch, 0.55*inch, 0.62*inch
                 ]
