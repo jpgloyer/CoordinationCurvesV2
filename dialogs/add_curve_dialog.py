@@ -8,7 +8,7 @@ class AddCurveDialog(QDialog):
     """Wizard dialog to add a curve. First page chooses type (Custom or SEL).
     Custom: enter x,y points (one per line).
     SEL: enter x points (one per line) and a function expression to generate y from x."""
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, relays=None):
         super().__init__(parent)
         self.setWindowTitle("Add Curve")
         self.setGeometry(300, 300, 600, 420)
@@ -16,6 +16,7 @@ class AddCurveDialog(QDialog):
         self.selected_type = 'Custom'
         self.result_text = ''
         self.curve_params = {}  # Store SEL curve parameters
+        self.relays = relays or []
 
         main_layout = QVBoxLayout()
 
@@ -57,6 +58,12 @@ class AddCurveDialog(QDialog):
         # Page 2: SEL entry (Curve Name, Curve Type, CTR, Tap, TimeDial, Instant Trip, Point Density)
         page2 = QWidget()
         p2_layout = QFormLayout()
+        self.relay_combo = QComboBox()
+        self.relay_combo.addItem("Manual Entry", None)
+        for relay in self.relays:
+            self.relay_combo.addItem(relay.get("name", "Unnamed Relay"), relay.get("relay_id"))
+        self.relay_combo.currentIndexChanged.connect(self.apply_selected_relay)
+        p2_layout.addRow("Relay:", self.relay_combo)
         # Curve name entry for SEL
         self.sel_name_edit = QLineEdit()
         self.sel_name_edit.setPlaceholderText("Curve Name")
@@ -101,7 +108,11 @@ class AddCurveDialog(QDialog):
         self.instant_na_check = QCheckBox("No Instant Trip")
         self.instant_na_check.setChecked(False)
         self.instant_spin.setEnabled(True)
-        self.instant_na_check.stateChanged.connect(lambda s: self.instant_spin.setEnabled(s == 0))
+        self.instant_na_check.stateChanged.connect(
+            lambda state: self.instant_spin.setEnabled(
+                state == 0 and not self.selected_relay()
+            )
+        )
         p2_layout.addRow("Instant Trip:", self.instant_spin)
         p2_layout.addRow("", self.instant_na_check)
 
@@ -212,6 +223,46 @@ class AddCurveDialog(QDialog):
         self.setLayout(main_layout)
         self.cancel_btn.setFocus()  # Set default focus to Cancel button
         self.update_nav()
+
+    def selected_relay(self):
+        relay_id = self.relay_combo.currentData()
+        return next(
+            (relay for relay in self.relays if relay.get("relay_id") == relay_id),
+            None
+        )
+
+    def apply_selected_relay(self):
+        relay = self.selected_relay()
+        linked_controls = (
+            self.sel_data_source,
+            self.curve_type_combo,
+            self.ctr_spin,
+            self.tap_spin,
+            self.time_dial_spin,
+            self.instant_spin,
+            self.instant_na_check,
+        )
+        for control in linked_controls:
+            control.setEnabled(relay is None)
+
+        if relay is None:
+            self.instant_spin.setEnabled(not self.instant_na_check.isChecked())
+            return
+
+        previous_name = self.sel_name_edit.property("relay_name")
+        if not self.sel_name_edit.text().strip() or self.sel_name_edit.text().strip() == previous_name:
+            self.sel_name_edit.setText(relay.get("name", ""))
+        self.sel_name_edit.setProperty("relay_name", relay.get("name", ""))
+
+        self.sel_data_source.setText(relay.get("data_source", ""))
+        self.curve_type_combo.setCurrentText(relay.get("curve_type", "SEL-U1"))
+        self.ctr_spin.setValue(float(relay.get("ctr", 1)))
+        self.tap_spin.setValue(float(relay.get("tap", 0.10)))
+        self.time_dial_spin.setValue(float(relay.get("timedial", 1.0)))
+        instant = relay.get("instant")
+        self.instant_na_check.setChecked(instant is None)
+        if instant is not None:
+            self.instant_spin.setValue(float(instant))
 
     def update_nav(self):
         idx = self.stack.currentIndex()
@@ -414,7 +465,8 @@ class AddCurveDialog(QDialog):
                 'density': density,
                 'current_a': current_a,
                 'current_relay': current_relay,
-                'max_x': float(self.max_x_spin.value()) if self.max_x_check.isChecked() else None
+                'max_x': float(self.max_x_spin.value()) if self.max_x_check.isChecked() else None,
+                'relay_id': self.relay_combo.currentData()
             }
             
             self.result_text = curve_lines

@@ -8,8 +8,9 @@ from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QHBoxLayout,
                              QFileDialog, QStackedWidget, QRadioButton, QDoubleSpinBox,
                              QCheckBox, QMenu, QScrollArea, QTabWidget, QSplitter, QSizePolicy,
                              QInputDialog, QAction)
-from PyQt5.QtCore import Qt, QEvent
-from PyQt5.QtGui import QFont, QColor, QCursor, QKeySequence
+from PyQt5.QtCore import Qt, QEvent, QSize
+from PyQt5.QtGui import (QFont, QColor, QCursor, QKeySequence, QPainter, QPixmap,
+                         QTransform, QIcon, QFontMetrics)
 from PyQt5.QtWidgets import QApplication as QApp
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
@@ -31,7 +32,7 @@ from widgets import CurvesListWidget
 from dialogs import (
     FormatDialog, SaveViewDialog, RecallViewDialog, ReportOptionsDialog,
     CurveFormatDialog, AddDeviceDialog, AddCurveDialog, CustomLineDialog,
-    LineDialog, EditCustomCurveDialog, CreateChildCurveDialog, EditCurveDialog,
+    LineDialog, EditCustomCurveDialog, EditCurveDialog, RelayDialog,
     EditTransformerDamageCurveDialog, EditLineCurveDialog, FindIntersectionsDialog,
     TimeDifferenceDialog
 )
@@ -168,6 +169,22 @@ QLabel[section="true"] {
 """
 
 
+def clockwise_tab_icon(text, font, color):
+    """Create a clockwise-rotated tab label for use as a tab icon."""
+    metrics = QFontMetrics(font)
+    text_width = metrics.horizontalAdvance(text)
+    text_height = metrics.height()
+    pixmap = QPixmap(text_width + 8, text_height + 8)
+    pixmap.fill(Qt.transparent)
+
+    painter = QPainter(pixmap)
+    painter.setFont(font)
+    painter.setPen(QColor(color))
+    painter.drawText(pixmap.rect(), Qt.AlignCenter, text)
+    painter.end()
+    return pixmap.transformed(QTransform().rotate(90), Qt.SmoothTransformation)
+
+
 class LogLogPlotter(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -184,6 +201,7 @@ class LogLogPlotter(QMainWindow):
         
         # Unified curve data structure: list of {points, style, params}
         self.curves_data = []
+        self.relays_data = []
         self.devices_data = []  # Store device information
         self.current_project_file = None  # Track the currently loaded/saved project file
         self.report_options = {}  # Store report options
@@ -289,6 +307,40 @@ class LogLogPlotter(QMainWindow):
         curves_tab.setLayout(curves_layout)
         self.left_tabs.addTab(curves_tab, "Curves")
 
+        # Relays tab
+        relays_tab = QWidget()
+        relays_layout = QVBoxLayout()
+        relays_layout.setContentsMargins(16, 16, 16, 16)
+        relays_layout.setSpacing(10)
+        relays_layout.setAlignment(Qt.AlignTop)
+
+        add_relay_btn = QPushButton("Add Relay")
+        add_relay_btn.setProperty("primary", True)
+        add_relay_btn.clicked.connect(self.open_add_relay_dialog)
+        relays_layout.addWidget(add_relay_btn)
+
+        relays_label = QLabel("Relays:")
+        relays_label.setProperty("section", True)
+        relays_layout.addWidget(relays_label)
+
+        self.relays_listbox = QListWidget()
+        self.relays_listbox.setMinimumHeight(300)
+        self.relays_listbox.itemDoubleClicked.connect(self.edit_selected_relay)
+        relays_layout.addWidget(self.relays_listbox)
+
+        relay_action_layout = QHBoxLayout()
+        edit_relay_btn = QPushButton("Edit")
+        edit_relay_btn.clicked.connect(self.edit_selected_relay)
+        delete_relay_btn = QPushButton("Delete")
+        delete_relay_btn.setProperty("danger", True)
+        delete_relay_btn.clicked.connect(self.delete_selected_relay)
+        relay_action_layout.addWidget(edit_relay_btn)
+        relay_action_layout.addWidget(delete_relay_btn)
+        relays_layout.addLayout(relay_action_layout)
+
+        relays_tab.setLayout(relays_layout)
+        self.left_tabs.addTab(relays_tab, "Relays")
+
         # Analysis tab
         analysis_tab = QWidget()
         analysis_layout = QVBoxLayout()
@@ -357,6 +409,24 @@ class LogLogPlotter(QMainWindow):
         plot_layout.addStretch(1)
         plot_tab.setLayout(plot_layout)
         self.left_tabs.addTab(plot_tab, "Report")
+
+        tab_bar = self.left_tabs.tabBar()
+        tab_font = tab_bar.font()
+        tab_bar.setIconSize(QSize(24, 80))
+        for index in range(self.left_tabs.count()):
+            text = self.left_tabs.tabText(index)
+            tab_bar.setTabData(index, text)
+            icon = QIcon()
+            icon.addPixmap(
+                clockwise_tab_icon(text, tab_font, "#58677a"),
+                QIcon.Normal
+            )
+            icon.addPixmap(
+                clockwise_tab_icon(text, tab_font, "#1f5e9c"),
+                QIcon.Selected
+            )
+            self.left_tabs.setTabIcon(index, icon)
+            self.left_tabs.setTabText(index, "")
 
         main_splitter.addWidget(self.left_tabs)
 
@@ -521,7 +591,7 @@ class LogLogPlotter(QMainWindow):
             return str(value)
 
     def open_add_curve_dialog(self):
-        dialog = AddCurveDialog(self)
+        dialog = AddCurveDialog(self, self.relays_data)
         if dialog.exec_() == QDialog.Accepted:
             # AddCurveDialog sets `result_text` with x,y lines for both Custom and SEL
             text = getattr(dialog, 'result_text', '').strip()
@@ -529,6 +599,140 @@ class LogLogPlotter(QMainWindow):
                 # Store parameters if it's a SEL curve
                 params = getattr(dialog, 'curve_params', {})
                 self.process_curve_text(text, params)
+
+    def open_add_relay_dialog(self):
+        dialog = RelayDialog(self)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+
+        relay = dialog.get_relay_data()
+        if any(existing["name"].casefold() == relay["name"].casefold()
+               for existing in self.relays_data):
+            QMessageBox.warning(self, "Duplicate Relay",
+                                "A relay with that name already exists.")
+            return
+
+        relay["relay_id"] = self.generate_curve_id()
+        self.relays_data.append(relay)
+        self._refresh_relays_list()
+        self.relays_listbox.setCurrentRow(len(self.relays_data) - 1)
+
+    def edit_selected_relay(self, *args):
+        row = self.relays_listbox.currentRow()
+        if row < 0:
+            QMessageBox.warning(self, "No Relay Selected",
+                                "Please select a relay to edit.")
+            return
+
+        current = self.relays_data[row]
+        dialog = RelayDialog(self, current)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+
+        updated = dialog.get_relay_data()
+        if any(
+            index != row and relay["name"].casefold() == updated["name"].casefold()
+            for index, relay in enumerate(self.relays_data)
+        ):
+            QMessageBox.warning(self, "Duplicate Relay",
+                                "A relay with that name already exists.")
+            return
+        updated["relay_id"] = current["relay_id"]
+
+        replacement_points = self._relay_curve_replacements(updated)
+        if replacement_points is None:
+            return
+
+        self.relays_data[row] = updated
+        for curve, params, points in replacement_points:
+            curve["params"] = params
+            curve["points"] = points
+        self._refresh_relays_list(row)
+        self.update_plot()
+
+    def delete_selected_relay(self):
+        row = self.relays_listbox.currentRow()
+        if row < 0:
+            QMessageBox.warning(self, "No Relay Selected",
+                                "Please select a relay to delete.")
+            return
+
+        relay = self.relays_data[row]
+        linked_count = sum(
+            1 for curve in self.curves_data
+            if curve.get("params", {}).get("relay_id") == relay["relay_id"]
+        )
+        message = f"Delete relay '{relay['name']}'?"
+        if linked_count:
+            message += (
+                f"\n\n{linked_count} linked curve(s) will become manual SEL curves "
+                "and retain their current values."
+            )
+        reply = QMessageBox.question(
+            self, "Confirm Relay Delete", message,
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+        )
+        if reply != QMessageBox.Yes:
+            return
+
+        for curve in self.curves_data:
+            if curve.get("params", {}).get("relay_id") == relay["relay_id"]:
+                curve["params"].pop("relay_id", None)
+        del self.relays_data[row]
+        self._refresh_relays_list(max(0, row - 1))
+
+    def _refresh_relays_list(self, select_row=None):
+        self.relays_listbox.clear()
+        for relay in self.relays_data:
+            self.relays_listbox.addItem(relay.get("name", "Unnamed Relay"))
+        if select_row is not None and self.relays_listbox.count():
+            self.relays_listbox.setCurrentRow(
+                min(max(select_row, 0), self.relays_listbox.count() - 1)
+            )
+
+    def _relay_curve_replacements(self, relay):
+        replacements = []
+        relay_fields = (
+            "data_source", "curve_type", "ctr", "tap", "timedial", "instant"
+        )
+        for curve in self.curves_data:
+            params = dict(curve.get("params", {}))
+            if params.get("relay_id") != relay["relay_id"]:
+                continue
+
+            for field in relay_fields:
+                params[field] = relay[field]
+
+            xmax_current = params.get("max_x") if params.get("instant") is None else None
+            if params.get("instant") is None and xmax_current is None:
+                xmax_current = self.xmax
+
+            curve_lines, error = AddCurveDialog.compute_SEL_curve(
+                params["tap"], params["instant"], params.get("density", 50),
+                params["ctr"], params["timedial"], params["curve_type"],
+                params.get("current_a", 1.0), params.get("current_relay", 1.0),
+                xmax_current=xmax_current
+            )
+            if curve_lines is None:
+                QMessageBox.critical(
+                    self, "Relay Update Failed",
+                    f"Could not update curve '{curve.get('style', {}).get('name', 'Curve')}': {error}"
+                )
+                return None
+            replacements.append((curve, params, self._parse_curve_points(curve_lines)))
+
+        return replacements
+
+    @staticmethod
+    def _parse_curve_points(curve_lines):
+        points = []
+        for line in curve_lines.splitlines():
+            parts = line.split(",") if "," in line else line.split()
+            if len(parts) == 2:
+                x, y = float(parts[0].strip()), float(parts[1].strip())
+                if x > 0 and y > 0:
+                    points.append((x, y))
+        return points
     
     def open_add_device_dialog(self):
         """Open dialog to add a new device"""
@@ -766,14 +970,16 @@ class LogLogPlotter(QMainWindow):
     
     def clear_curves(self):
         self.curves_data = []
+        self.relays_data = []
         self.curves_listbox.clear()
+        self.relays_listbox.clear()
         self.update_plot()
     
     def new_project(self):
         """Create a new project"""
-        if self.curves_data:
+        if self.curves_data or self.relays_data:
             reply = QMessageBox.question(self, "New Project", 
-                                        "Clear all curves and start a new project?",
+                                        "Clear all curves and relays and start a new project?",
                                         QMessageBox.Yes | QMessageBox.No,
                                         QMessageBox.No)
             if reply != QMessageBox.Yes:
@@ -860,46 +1066,15 @@ class LogLogPlotter(QMainWindow):
         # Get curve name for confirmation
         curve_name = self.curves_data[current_row]['style'].get('name', f'Curve {current_row + 1}')
         
-        # Check if this curve has child curves
-        child_curves = []
-        for i, curve_data in enumerate(self.curves_data):
-            if curve_data.get('params', {}).get('parent_curve_index') == current_row:
-                child_curves.append(curve_data['style'].get('name', f'Curve {i + 1}'))
-        
-        # Build confirmation message
-        if child_curves:
-            message = f"'{curve_name}' has {len(child_curves)} child curve(s):\n"
-            for child_name in child_curves:
-                message += f"  • {child_name}\n"
-            message += "\nDeleting this parent will also delete all child curves. Continue?"
-        else:
-            message = f"Are you sure you want to delete '{curve_name}'?"
-        
-        # Confirm deletion
+        message = f"Are you sure you want to delete '{curve_name}'?"
         reply = QMessageBox.question(self, "Confirm Delete", 
                                     message,
                                     QMessageBox.Yes | QMessageBox.No, 
                                     QMessageBox.No)
         
         if reply == QMessageBox.Yes:
-            # Delete child curves first (in reverse order to maintain indices)
-            for i in range(len(self.curves_data) - 1, -1, -1):
-                if self.curves_data[i].get('params', {}).get('parent_curve_index') == current_row:
-                    del self.curves_data[i]
-                    self.curves_listbox.takeItem(i)
-            
-            # Delete parent curve
             del self.curves_data[current_row]
             self.curves_listbox.takeItem(current_row)
-            
-            # Adjust parent_curve_index for remaining children whose parents shifted
-            for curve_data in self.curves_data:
-                params = curve_data.get('params', {})
-                if 'parent_curve_index' in params:
-                    parent_idx = params['parent_curve_index']
-                    if parent_idx > current_row:
-                        params['parent_curve_index'] = parent_idx - 1
-            
             # Ensure row_index metadata matches current list order
             self._refresh_curve_list_row_indices()
 
@@ -909,6 +1084,7 @@ class LogLogPlotter(QMainWindow):
         """Show context menu for curve list"""
         menu = QMenu()
         edit_action = menu.addAction("Edit")
+        format_action = menu.addAction("Format")
         menu.addSeparator()
         copy_action = menu.addAction("Copy")
         paste_action = menu.addAction("Paste")
@@ -919,6 +1095,8 @@ class LogLogPlotter(QMainWindow):
         
         if action == edit_action:
             self.edit_selected_curve()
+        elif action == format_action:
+            self.format_selected_curve()
         elif action == copy_action:
             self.copy_selected_curve()
         elif action == paste_action:
@@ -1011,17 +1189,14 @@ class LogLogPlotter(QMainWindow):
                 new_style['color'] = self.generate_random_color()
             new_style.setdefault('enabled', True)
 
-            # Preserve child metadata if the parent index is valid; otherwise detach but keep lock list for reference
-            parent_idx = params.get('parent_curve_index')
-            if parent_idx is not None:
-                if 0 <= int(parent_idx) < len(self.curves_data):
-                    new_style['is_child_curve'] = True
-                    params.setdefault('locked_parameters', [])
-                else:
-                    params.pop('parent_curve_index', None)
-                    # keep locked_parameters as metadata even if detached
-                    params.setdefault('locked_parameters', [])
-                    new_style.pop('is_child_curve', None)
+            params.pop('parent_curve_index', None)
+            params.pop('locked_parameters', None)
+            new_style.pop('is_child_curve', None)
+            relay_id = params.get("relay_id")
+            if relay_id and relay_id not in {
+                relay.get("relay_id") for relay in self.relays_data
+            }:
+                params.pop("relay_id", None)
             
             # Build unified curve data
             curve_id = self.generate_curve_id()
@@ -1047,12 +1222,8 @@ class LogLogPlotter(QMainWindow):
                     'curve_id': curve_id
                 }
 
-            # Adjust new child's parent index if inserting before its parent
             insert_selected = self.curves_listbox.currentRow()
             insert_pos = (insert_selected + 1) if insert_selected >= 0 else len(self.curves_data)
-            if isinstance(parent_idx, int) and parent_idx >= insert_pos:
-                new_curve.setdefault('params', {})['parent_curve_index'] = parent_idx + 1
-
             # Insert below selection or at bottom
             self.insert_curve_at(insert_pos, new_curve)
             
@@ -1167,23 +1338,7 @@ class LogLogPlotter(QMainWindow):
 
         # Reorder the unified curves_data array based on the new order
         if len(new_order) == len(self.curves_data):
-            # Map old index -> new index so parent references can be updated
-            index_mapping = {old_idx: new_order.index(old_idx) for old_idx in new_order}
-
             self.curves_data = [self.curves_data[i] for i in new_order]
-
-            # Update parent_curve_index references to follow the new ordering
-            for curve_data in self.curves_data:
-                params = curve_data.get('params', {})
-                if 'parent_curve_index' in params:
-                    old_parent_idx = params['parent_curve_index']
-                    # If the old parent still exists, remap; otherwise drop the parent link
-                    if old_parent_idx in index_mapping:
-                        params['parent_curve_index'] = index_mapping[old_parent_idx]
-                    else:
-                        params.pop('parent_curve_index', None)
-                        params.pop('locked_parameters', None)
-                        curve_data['style'].pop('is_child_curve', None)
             
             # Update all checkbox row_index properties to reflect new positions
             self._refresh_curve_list_row_indices()
@@ -1243,17 +1398,9 @@ class LogLogPlotter(QMainWindow):
         return item, widget, checkbox
 
     def insert_curve_at(self, insert_pos, curve_data):
-        """Insert a new curve into curves_data and the list UI at insert_pos.
-        Also remap parent_curve_index for existing curves at or after insert_pos."""
+        """Insert a new curve into curves_data and the list UI."""
         # Clamp insert position
         insert_pos = max(0, min(insert_pos, len(self.curves_data)))
-
-        # Remap parent indices for existing curves to account for the new insertion
-        for cd in self.curves_data:
-            params = cd.get('params', {})
-            if isinstance(params.get('parent_curve_index', None), int):
-                if params['parent_curve_index'] >= insert_pos:
-                    params['parent_curve_index'] += 1
 
         # Insert the new curve data
         self.curves_data.insert(insert_pos, curve_data)
@@ -1474,17 +1621,7 @@ class LogLogPlotter(QMainWindow):
             return
         
         # Edit SEL curve
-        # Check if this is a child curve
-        is_child_curve = params.get('parent_curve_index') is not None
-        locked_parameters = set(params.get('locked_parameters', [])) if is_child_curve else set()
-        parent_params = {}
-        
-        if is_child_curve:
-            parent_idx = params.get('parent_curve_index')
-            if 0 <= parent_idx < len(self.curves_data):
-                parent_params = self.curves_data[parent_idx].get('params', {})
-        
-        dialog = EditCurveDialog(params, self, current_row, locked_parameters, parent_params)
+        dialog = EditCurveDialog(params, self, self.relays_data)
         # Populate curve name field with current curve name
         current_name = style.get('name', '')
         dialog.curve_name.setText(current_name)
@@ -1503,14 +1640,9 @@ class LogLogPlotter(QMainWindow):
                 'density': int(dialog.density_spin.value()),
                 'current_a': float(dialog.current_a_spin.value()),
                 'current_relay': float(dialog.current_relay_spin.value()),
-                'max_x': float(dialog.max_x_spin.value()) if dialog.max_x_check.isChecked() else None
+                'max_x': float(dialog.max_x_spin.value()) if dialog.max_x_check.isChecked() else None,
+                'relay_id': dialog.relay_combo.currentData()
             }
-            
-            # For child curves with locked parameters, use parent's values for locked params
-            if is_child_curve and parent_params:
-                for locked_key in locked_parameters:
-                    if locked_key in parent_params:
-                        new_params[locked_key] = parent_params[locked_key]
             
             # Recompute curve with new parameters
             # If instant is None, use max_x if set, otherwise use chart xmax
@@ -1561,11 +1693,6 @@ class LogLogPlotter(QMainWindow):
                     if new_name != current_name:
                         self._rename_curve_in_views(current_name, new_name)
                 
-                # Preserve child curve metadata if this is a child curve
-                if is_child_curve:
-                    new_params['parent_curve_index'] = params.get('parent_curve_index')
-                    new_params['locked_parameters'] = params.get('locked_parameters', [])
-                
                 curve_data['params'] = new_params
                 # Update list item with checkbox
                 is_enabled = style.get('enabled', True)
@@ -1574,9 +1701,6 @@ class LogLogPlotter(QMainWindow):
                 self.curves_listbox.insertItem(current_row, new_item)
                 self.curves_listbox.setItemWidget(new_item, widget)
                 self.curves_listbox.setCurrentRow(current_row)
-                self.update_plot()
-                # Regenerate any child curves of this parent
-                self.regenerate_child_curves(current_row)
                 self.update_plot()
             else:
                 QMessageBox.critical(self, "Error", "No valid points in recomputed curve")
@@ -1606,142 +1730,6 @@ class LogLogPlotter(QMainWindow):
             style['color'] = dialog.selected_color
             
             self.update_plot()
-    
-    def create_child_curve(self, parent_index, child_name, locked_parameters, parent_params):
-        """Create a child curve from a parent SEL curve with locked parameters"""
-        if parent_index < 0 or parent_index >= len(self.curves_data):
-            return
-        
-        parent_curve = self.curves_data[parent_index]
-        parent_style = parent_curve['style']
-        
-        # Create initial child parameters by copying parent's current parameters
-        child_params = dict(parent_params)
-        child_params['curve_name'] = child_name
-        child_params['parent_curve_index'] = parent_index
-        child_params['locked_parameters'] = list(locked_parameters)  # Store as list for JSON serialization
-        
-        # Compute initial child curve points
-        current_a = parent_params.get('current_a', 1.0)
-        current_relay = parent_params.get('current_relay', 1.0)
-        xmax_current = self.xmax if child_params['instant'] is None else None
-        
-        curve_lines, error_or_warning = AddCurveDialog.compute_SEL_curve(
-            parent_params['tap'], parent_params['instant'], parent_params['density'],
-            parent_params['ctr'], parent_params['timedial'], parent_params['curve_type'],
-            current_a, current_relay, xmax_current=xmax_current
-        )
-        
-        if not curve_lines:
-            QMessageBox.critical(self, "Error", f"Failed to create child curve: could not compute initial points")
-            return
-        
-        # Parse points
-        child_points = []
-        for line in curve_lines.split('\n'):
-            line = line.strip()
-            if not line:
-                continue
-            if ',' in line:
-                parts = line.split(',')
-            else:
-                parts = line.split()
-            if len(parts) == 2:
-                x, y = float(parts[0].strip()), float(parts[1].strip())
-                if x > 0 and y > 0:
-                    child_points.append((x, y))
-        
-        if not child_points:
-            QMessageBox.critical(self, "Error", "Failed to create child curve: no valid points")
-            return
-        
-        # Create child curve entry and insert below selection
-        new_curve = {
-            'points': child_points,
-            'style': {
-                'name': child_name,
-                'line_style': '-',
-                'marker_size': 1,
-                'marker_style': 'o',
-                'color': self.generate_random_color(),
-                'enabled': True,
-                'is_child_curve': True
-            },
-            'params': child_params,
-            'curve_id': self.generate_curve_id()
-        }
-        selected = self.curves_listbox.currentRow()
-        insert_pos = (selected + 1) if selected >= 0 else len(self.curves_data)
-        # If inserting at/before the parent, shift parent's index and update child's reference
-        if insert_pos <= child_params.get('parent_curve_index', -1):
-            child_params['parent_curve_index'] = child_params['parent_curve_index'] + 1
-        self.insert_curve_at(insert_pos, new_curve)
-    
-    def regenerate_child_curves(self, parent_index):
-        """Regenerate all child curves when their parent is updated"""
-        if parent_index < 0 or parent_index >= len(self.curves_data):
-            return
-        
-        parent_curve = self.curves_data[parent_index]
-        parent_params = parent_curve['params']
-        
-        # Find all child curves
-        for i, curve_data in enumerate(self.curves_data):
-            child_params = curve_data.get('params', {})
-            
-            # Check if this is a child of the parent
-            if child_params.get('parent_curve_index') == parent_index:
-                locked_params = child_params.get('locked_parameters', [])
-                
-                # Build child's current parameters
-                # For locked parameters, use parent's value; for unlocked, use child's own value
-                child_current_params = dict(child_params)
-                
-                for locked_key in locked_params:
-                    if locked_key in parent_params:
-                        child_current_params[locked_key] = parent_params[locked_key]
-                
-                # Also update the child's stored params with locked values (so they persist on save)
-                for locked_key in locked_params:
-                    if locked_key in parent_params:
-                        child_params[locked_key] = parent_params[locked_key]
-                
-                # Recompute child curve points
-                current_a = child_current_params.get('current_a', 1.0)
-                current_relay = child_current_params.get('current_relay', 1.0)
-                xmax_current = None
-                if child_current_params.get('instant') is None:
-                    # If max_x is set, use that; otherwise use chart xmax
-                    if child_current_params.get('max_x'):
-                        xmax_current = float(child_current_params['max_x'])
-                    else:
-                        xmax_current = self.xmax if hasattr(self, 'xmax') else None
-                
-                curve_lines, _ = AddCurveDialog.compute_SEL_curve(
-                    child_current_params['tap'], child_current_params['instant'], 
-                    child_current_params['density'], child_current_params['ctr'], 
-                    child_current_params['timedial'], child_current_params['curve_type'],
-                    current_a, current_relay, xmax_current=xmax_current
-                )
-                
-                if curve_lines:
-                    # Parse new points
-                    new_points = []
-                    for line in curve_lines.split('\n'):
-                        line = line.strip()
-                        if not line:
-                            continue
-                        if ',' in line:
-                            parts = line.split(',')
-                        else:
-                            parts = line.split()
-                        if len(parts) == 2:
-                            x, y = float(parts[0].strip()), float(parts[1].strip())
-                            if x > 0 and y > 0:
-                                new_points.append((x, y))
-                    
-                    if new_points:
-                        curve_data['points'] = new_points
     
     def open_format_dialog(self):
         dialog = FormatDialog(self)
@@ -1994,7 +1982,7 @@ class LogLogPlotter(QMainWindow):
     def on_left_tab_changed(self, index):
         """Adjust left panel width when Curves tab is selected"""
         try:
-            tab_text = self.left_tabs.tabText(index)
+            tab_text = self.left_tabs.tabBar().tabData(index)
         except Exception:
             return
         if tab_text == "Curves":
@@ -2746,6 +2734,7 @@ class LogLogPlotter(QMainWindow):
             },
             'report_options': self.report_options,
             'saved_views': self.saved_views,
+            'relays_data': self.relays_data,
             'curves_data': [],  # Unified structure with points, style, params, and curve_id together
             # 'devices_data': self.devices_data  # Device information (disabled)
         }
@@ -2782,11 +2771,11 @@ class LogLogPlotter(QMainWindow):
     def _has_unsaved_changes(self):
         """Check if there are unsaved changes compared to the saved file"""
         # If no curves exist and no file exists, no unsaved changes
-        if not self.curves_data and not self.current_project_file:
+        if not self.curves_data and not self.relays_data and not self.current_project_file:
             return False
         
-        # If curves exist but no file, there are unsaved changes
-        if self.curves_data and not self.current_project_file:
+        # If project content exists but no file, there are unsaved changes
+        if (self.curves_data or self.relays_data) and not self.current_project_file:
             return True
         
         # If file exists, compare current state with saved state
@@ -2834,7 +2823,7 @@ class LogLogPlotter(QMainWindow):
                                               "JSON Files (*.json);;All Files (*)", options=options)
         if fname:
             # If the current project is empty, load in the existing window
-            if not self.curves_data:
+            if not self.curves_data and not self.relays_data:
                 self._load_project_from_file(fname)
             else:
                 # Otherwise, launch a new instance of this program with the project file as an argument
@@ -2887,6 +2876,22 @@ class LogLogPlotter(QMainWindow):
             
             # Devices loading disabled/hidden
             self.devices_data = []
+
+            self.relays_data = []
+            for relay_entry in project_data.get("relays_data", []):
+                if not isinstance(relay_entry, dict):
+                    continue
+                relay = dict(relay_entry)
+                relay.setdefault("relay_id", self.generate_curve_id())
+                relay.setdefault("name", "Unnamed Relay")
+                relay.setdefault("data_source", "")
+                relay.setdefault("curve_type", "SEL-U1")
+                relay.setdefault("ctr", 1.0)
+                relay.setdefault("tap", 0.10)
+                relay.setdefault("timedial", 1.0)
+                relay.setdefault("instant", 10.0)
+                self.relays_data.append(relay)
+            self._refresh_relays_list()
             
             # Load curves
             if 'curves_data' in project_data:
@@ -2896,6 +2901,28 @@ class LogLogPlotter(QMainWindow):
                     style = curve_entry.get('style', {})
                     params = curve_entry.get('params', {})
                     params.setdefault('data_source', '')
+                    params.pop("parent_curve_index", None)
+                    params.pop("locked_parameters", None)
+                    style.pop("is_child_curve", None)
+
+                    relay_id = params.get("relay_id")
+                    if relay_id is not None:
+                        relay = next(
+                            (item for item in self.relays_data
+                             if item.get("relay_id") == relay_id),
+                            None
+                        )
+                        if relay is None:
+                            params.pop("relay_id", None)
+                        else:
+                            params.update({
+                                "data_source": relay.get("data_source", ""),
+                                "curve_type": relay.get("curve_type", "SEL-U1"),
+                                "ctr": relay.get("ctr", 1.0),
+                                "tap": relay.get("tap", 0.10),
+                                "timedial": relay.get("timedial", 1.0),
+                                "instant": relay.get("instant"),
+                            })
                     
                     # Check if it's a SEL curve that needs regeneration
                     curve_type_val = params.get('curve_type') if params else None
@@ -3018,17 +3045,6 @@ class LogLogPlotter(QMainWindow):
                     item, widget, checkbox = self.create_curve_list_item(name, is_enabled, row_index, is_separator)
                     self.curves_listbox.addItem(item)
                     self.curves_listbox.setItemWidget(item, widget)
-            
-            # After all curves are loaded, regenerate any child curves so they use correct parent parameters
-            for i, curve_data in enumerate(self.curves_data):
-                params = curve_data.get('params', {})
-                # If this is a parent (has children referencing it), regenerate its children
-                has_children = any(
-                    cd.get('params', {}).get('parent_curve_index') == i 
-                    for cd in self.curves_data
-                )
-                if has_children:
-                    self.regenerate_child_curves(i)
             
             self.update_plot()
             self.current_project_file = project_file

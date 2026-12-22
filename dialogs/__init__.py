@@ -10,8 +10,8 @@ from .add_curve_dialog import AddCurveDialog
 from .custom_line_dialog import CustomLineDialog
 from .line_dialog import LineDialog
 from .edit_custom_curve_dialog import EditCustomCurveDialog
-from .create_child_curve_dialog import CreateChildCurveDialog
 from .edit_curve_dialog import EditCurveDialog
+from .relay_dialog import RelayDialog
 from .edit_transformer_damage_curve_dialog import EditTransformerDamageCurveDialog
 from .edit_line_curve_dialog import EditLineCurveDialog
 from .find_intersections_dialog import FindIntersectionsDialog
@@ -28,8 +28,8 @@ __all__ = [
     'CustomLineDialog',
     'LineDialog',
     'EditCustomCurveDialog',
-    'CreateChildCurveDialog',
     'EditCurveDialog',
+    'RelayDialog',
     'EditTransformerDamageCurveDialog',
     'EditLineCurveDialog',
     'FindIntersectionsDialog',

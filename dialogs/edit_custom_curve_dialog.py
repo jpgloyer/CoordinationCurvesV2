@@ -50,13 +50,10 @@ class EditCustomCurveDialog(QDialog):
 
         # Buttons
         button_layout = QHBoxLayout()
-        format_btn = QPushButton("Format")
-        format_btn.clicked.connect(self.open_format_dialog)
         ok_btn = QPushButton("OK")
         cancel_btn = QPushButton("Cancel")
         ok_btn.clicked.connect(self.accept)
         cancel_btn.clicked.connect(self.reject)
-        button_layout.addWidget(format_btn)
         button_layout.addWidget(ok_btn)
         button_layout.addWidget(cancel_btn)
         layout.addLayout(button_layout)
@@ -65,10 +62,6 @@ class EditCustomCurveDialog(QDialog):
         cancel_btn.setFocus()  # Set default focus to Cancel button
         self.parent_window = parent
     
-    def open_format_dialog(self):
-        """Open the format dialog for the curve"""
-        if self.parent_window:
-            self.parent_window.format_selected_curve()
 
     def get_points_text(self):
         return self.points_text.toPlainText()
