@@ -27,6 +27,7 @@ from reportlab.lib import colors
 from reportlab.lib.utils import ImageReader
 import io
 import os
+from html import escape
 from custom_log_ticker import CustomLogTicker
 from widgets import CurvesListWidget
 from dialogs import (
@@ -2246,9 +2247,21 @@ class LogLogPlotter(QMainWindow):
 
     def open_report_options_dialog(self):
         """Open the report options dialog"""
-        dialog = ReportOptionsDialog(self.report_options, self)
+        dialog = ReportOptionsDialog(
+            self.report_options, self.saved_views, self
+        )
         if dialog.exec_() == QDialog.Accepted:
-            self.report_options = dialog.get_report_options()
+            options = dialog.get_report_options()
+            view_details = options.pop('view_details')
+            self.report_options = options
+            for view_name, details in view_details.items():
+                if view_name in self.saved_views:
+                    self.saved_views[view_name]['report_substation'] = details[
+                        'substation'
+                    ]
+                    self.saved_views[view_name]['report_feeder_no'] = details[
+                        'feeder_no'
+                    ]
 
     def save_view(self):
         """Save current plot bounds and curve visibility state via the new Views tab dialog"""
@@ -2490,13 +2503,27 @@ class LogLogPlotter(QMainWindow):
             title_style = ParagraphStyle(
                 'CustomTitle',
                 parent=styles['Heading1'],
-                fontSize=16,
-                textColor=colors.HexColor('#000000'),
-                spaceAfter=10,
+                fontSize=18,
+                leading=22,
+                fontName='Helvetica-Bold',
+                textColor=colors.HexColor('#17365d'),
+                spaceAfter=4,
             )
             metadata_style = ParagraphStyle(
-                'metadata', parent=styles['Normal'], fontSize=9, leading=11
+                'metadata', parent=styles['Normal'], fontSize=9, leading=12,
+                textColor=colors.HexColor('#334155')
             )
+            section_style = ParagraphStyle(
+                'ReportSection',
+                parent=styles['Heading2'],
+                fontSize=13,
+                leading=16,
+                fontName='Helvetica-Bold',
+                textColor=colors.HexColor('#17365d'),
+                spaceBefore=3,
+                spaceAfter=5,
+            )
+            footer_canvas = self._create_report_footer
             temp_paths = []
             original_state = {
                 'bounds': (self.xmin, self.xmax, self.ymin, self.ymax),
@@ -2508,7 +2535,27 @@ class LogLogPlotter(QMainWindow):
 
             try:
                 self.dark_mode = False
-                for page_index, view_name in enumerate(sorted(self.saved_views.keys())):
+                configured_order = self.report_options.get('view_order', [])
+                ordered_views = list(configured_order)
+                ordered_views.extend(
+                    name for name in sorted(self.saved_views)
+                    if name not in ordered_views
+                )
+                included_views = set(
+                    self.report_options.get('included_views', ordered_views)
+                )
+                ordered_views = [
+                    name for name in ordered_views
+                    if name in self.saved_views and name in included_views
+                ]
+                if not ordered_views:
+                    QMessageBox.warning(
+                        self, "No Views Selected",
+                        "Select at least one saved view in Report Options."
+                    )
+                    return
+
+                for page_index, view_name in enumerate(ordered_views):
                     view_state = self.saved_views[view_name]
                     self._apply_saved_view_state(view_name, view_state)
                     self.update_plot()
@@ -2529,27 +2576,60 @@ class LogLogPlotter(QMainWindow):
                     report_title = self.report_options.get(
                         'report_title', 'Overcurrent Coordination Report'
                     )
-                    story.append(Paragraph(report_title, title_style))
-                    story.append(Paragraph(f"<b>View:</b> {view_name}", metadata_style))
-                    for label, key in (
-                        ("System", "system"),
-                        ("Substation", "substation"),
-                        ("Feeder No.", "feeder_no"),
-                        ("Devices", "devices"),
-                        ("Author", "author"),
-                        ("Date", "date"),
-                    ):
-                        if self.report_options.get(key):
-                            story.append(Paragraph(
-                                f"<b>{label}:</b> {self.report_options.get(key)}",
+                    story.append(Paragraph(escape(str(report_title)), title_style))
+                    story.append(Table(
+                        [['', '']],
+                        colWidths=[doc.width],
+                        rowHeights=[0.04*inch],
+                        style=TableStyle([
+                            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#2f6fb2')),
+                            ('LINEBELOW', (0, 0), (-1, -1), 0, colors.HexColor('#2f6fb2')),
+                        ])
+                    ))
+                    story.append(Spacer(1, 0.1*inch))
+
+                    metadata_items = [
+                        ("System", self.report_options.get('system', '')),
+                        ("Substation", view_state.get('report_substation', '')),
+                        ("Devices", self.report_options.get('devices', '')),
+                        ("Feeder No.", view_state.get('report_feeder_no', '')),
+                        ("Author", self.report_options.get('author', '')),
+                        ("Date", self.report_options.get('date', '')),
+                    ]
+                    metadata_rows = [
+                        [
+                            Paragraph(
+                                f"<b>{escape(str(label))}:</b> {escape(str(value))}",
                                 metadata_style
-                            ))
+                            ) if value else ""
+                            for label, value in metadata_items[index:index + 2]
+                        ]
+                        for index in range(0, len(metadata_items), 2)
+                    ]
+                    story.append(Table(
+                        metadata_rows,
+                        colWidths=[doc.width / 2, doc.width / 2],
+                        style=TableStyle([
+                            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f3f6fa')),
+                            ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
+                            ('INNERGRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#dbe2ea')),
+                            ('LEFTPADDING', (0, 0), (-1, -1), 7),
+                            ('RIGHTPADDING', (0, 0), (-1, -1), 7),
+                            ('TOPPADDING', (0, 0), (-1, -1), 5),
+                            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+                            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                        ])
+                    ))
                     story.append(Spacer(1, 0.15*inch))
 
                     img_reader = ImageReader(temp_img_path)
                     img_width, img_height = img_reader.getSize()
                     target_width = doc.width
                     target_height = target_width * (img_height / img_width)
+                    max_chart_height = 4.2*inch
+                    if target_height > max_chart_height:
+                        target_height = max_chart_height
+                        target_width = target_height * (img_width / img_height)
                     story.append(Image(
                         temp_img_path, width=target_width, height=target_height
                     ))
@@ -2557,14 +2637,17 @@ class LogLogPlotter(QMainWindow):
 
                     table = self._build_report_curve_table(styles)
                     if table:
-                        story.append(Paragraph("Curve Parameters", styles['Heading2']))
-                        story.append(Spacer(1, 0.1*inch))
+                        story.append(Paragraph("Curve Parameters", section_style))
                         story.append(table)
 
-                    if page_index < len(self.saved_views) - 1:
+                    if page_index < len(ordered_views) - 1:
                         story.append(PageBreak())
 
-                doc.build(story)
+                doc.build(
+                    story,
+                    onFirstPage=footer_canvas,
+                    onLaterPages=footer_canvas
+                )
             finally:
                 self._restore_report_state(original_state)
                 for temp_path in temp_paths:
@@ -2574,6 +2657,23 @@ class LogLogPlotter(QMainWindow):
             QMessageBox.information(self, "Saved", f"Report saved to {fname}")
         except Exception as e:
             QMessageBox.critical(self, "Error", f"Failed to generate report: {e}")
+
+    @staticmethod
+    def _create_report_footer(canvas, doc):
+        """Draw a subtle page footer on each report page."""
+        canvas.saveState()
+        canvas.setStrokeColor(colors.HexColor('#cbd5e1'))
+        canvas.setLineWidth(0.5)
+        canvas.line(doc.leftMargin, 0.38*inch, letter[0] - doc.rightMargin, 0.38*inch)
+        canvas.setFillColor(colors.HexColor('#64748b'))
+        canvas.setFont('Helvetica', 8)
+        canvas.drawString(doc.leftMargin, 0.22*inch, "Coordination Curves Report")
+        canvas.drawRightString(
+            letter[0] - doc.rightMargin,
+            0.22*inch,
+            f"Page {doc.page}"
+        )
+        canvas.restoreState()
 
     def _apply_saved_view_state(self, view_name, view_state):
         """Apply a saved view without opening the recall dialog."""
@@ -2620,9 +2720,9 @@ class LogLogPlotter(QMainWindow):
         if non_italic_curves:
                 # Table header: Curve Name, Curve Type, CTR, Tap, Time Dial, Instant, Current In - A, Current In - Relay
                 # Use Paragraphs in cells to enable automatic wrapping
-                cell_style = ParagraphStyle('table_cell', parent=styles['Normal'], fontSize=7, leading=9, fontName='Helvetica', alignment=0)
-                cell_center_style = ParagraphStyle('table_cell_center', parent=styles['Normal'], fontSize=7, leading=9, fontName='Helvetica', alignment=1)
-                header_style = ParagraphStyle('table_header', parent=styles['Heading5'], fontSize=8, leading=10, fontName='Helvetica-Bold', alignment=1)
+                cell_style = ParagraphStyle('table_cell', parent=styles['Normal'], fontSize=8, leading=10, fontName='Helvetica', alignment=0)
+                cell_center_style = ParagraphStyle('table_cell_center', parent=styles['Normal'], fontSize=8, leading=10, fontName='Helvetica', alignment=2)
+                header_style = ParagraphStyle('table_header', parent=styles['Heading5'], fontSize=8, leading=10, fontName='Helvetica-Bold', alignment=1, textColor=colors.white)
 
                 # Create table with new header row (row 0) and sub-headers (row 1)
                 # Row 0: Merged cells for columns 1,2,3,4-5,6; independent cells for 7,8,9; merged for 10-11
@@ -2715,37 +2815,49 @@ class LogLogPlotter(QMainWindow):
                         shifted_inst = 'N/A'
                     
                     row = [
-                        Paragraph(str(name), cell_style),
-                        Paragraph(str(curve_type), cell_center_style),
-                        Paragraph(str(ctr), cell_center_style),
-                        Paragraph(str(tap), cell_center_style),
-                        Paragraph(str(tap_product_str), cell_center_style),
-                        Paragraph(str(timedial), cell_center_style),
-                        Paragraph(str(instant), cell_center_style),
-                        Paragraph(str(instant_product_str), cell_center_style),
-                        Paragraph(str(current_a), cell_center_style),
-                        Paragraph(str(current_relay), cell_center_style),
-                        Paragraph(str(shifted_tap), cell_center_style),
-                        Paragraph(str(shifted_inst), cell_center_style)
+                        Paragraph(escape(str(name)), cell_style),
+                        str(curve_type),
+                        str(ctr),
+                        str(tap),
+                        str(tap_product_str),
+                        str(timedial),
+                        str(instant),
+                        str(instant_product_str),
+                        str(current_a),
+                        str(current_relay),
+                        str(shifted_tap),
+                        str(shifted_inst)
                     ]
                     table_data.append(row)
 
                 # Column widths chosen to fit a single page
-                col_widths = [1.3*inch*1.65, 0.9*inch*0.65, 0.7*inch*0.65, 0.7*inch*0.75, 0.7*inch*0.75, 0.7*inch*0.65, 0.7*inch*0.8, 0.7*inch*0.8, 0.7*inch*0.9, 0.7*inch*0.9, 0.7*inch*0.8, 0.7*inch*0.8]
-                table = Table(table_data, colWidths=col_widths)
-                table.setStyle(TableStyle([
-                    ('BACKGROUND', (0, 0), (-1, 1), colors.white),
-                    ('TEXTCOLOR', (0, 0), (-1, 1), colors.black),
+                col_widths = [
+                    1.62*inch, 0.55*inch, 0.38*inch, 0.48*inch,
+                    0.55*inch, 0.48*inch, 0.48*inch, 0.62*inch,
+                    0.55*inch, 0.62*inch, 0.55*inch, 0.62*inch
+                ]
+                table = Table(
+                    table_data,
+                    colWidths=col_widths,
+                    repeatRows=2
+                )
+                table_style = [
+                    ('BACKGROUND', (0, 0), (-1, 1), colors.HexColor('#2f5f8f')),
+                    ('TEXTCOLOR', (0, 0), (-1, 1), colors.white),
                     ('BACKGROUND', (0, 2), (-1, -1), colors.white),
                     ('ALIGN', (0, 0), (0, -1), 'LEFT'),
                     ('ALIGN', (1, 0), (-1, -1), 'CENTER'),
                     ('VALIGN', (0, 0), (-1, -1), 'TOP'),
                     ('FONTNAME', (0, 0), (-1, 1), 'Helvetica-Bold'),
                     ('FONTSIZE', (0, 0), (-1, 1), 8),
-                    ('BOTTOMPADDING', (0, 0), (-1, 1), 8),
-                    ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
+                    ('TOPPADDING', (0, 0), (-1, -1), 5),
+                    ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+                    ('LINEBELOW', (0, 0), (-1, 1), 0.75, colors.HexColor('#17365d')),
+                    ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#9aa9b8')),
+                    ('INNERGRID', (0, 0), (-1, -1), 0.35, colors.HexColor('#cbd5e1')),
                     ('FONTNAME', (0, 2), (-1, -1), 'Helvetica'),
-                    ('FONTSIZE', (0, 2), (-1, -1), 7),
+                    ('FONTSIZE', (0, 2), (-1, -1), 8),
+                    ('TEXTCOLOR', (0, 2), (-1, -1), colors.HexColor('#243247')),
                     # Merged cells: columns 0,1,2 span rows 0-1
                     ('SPAN', (0, 0), (0, 1)),
                     ('SPAN', (1, 0), (1, 1)),
@@ -2760,7 +2872,16 @@ class LogLogPlotter(QMainWindow):
                     ('SPAN', (8, 0), (9, 0)),
                     # Columns 10-11 (SHIFTED) are merged in row 0
                     ('SPAN', (10, 0), (11, 0)),
-                ]))
+                ]
+                for row_index in range(2, len(table_data)):
+                    if (row_index - 2) % 2:
+                        table_style.append((
+                            'BACKGROUND',
+                            (0, row_index),
+                            (-1, row_index),
+                            colors.HexColor('#f3f6fa')
+                        ))
+                table.setStyle(TableStyle(table_style))
                 return table
         return None
 

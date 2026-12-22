@@ -12,7 +12,25 @@
     "tick_fontsize": 11,
     "legend_fontsize": 11
   },
-  "report_options": {},
+  "report_options": {
+    "report_title": "Overcurrent Coordination Report",
+    "included_views": [
+      "Skidmore-Tarkio",
+      "Skidmore-Midway",
+      "Skidmore-Clyde&Darlington",
+      "Skidmore-Maryville"
+    ],
+    "view_order": [
+      "Skidmore-Tarkio",
+      "Skidmore-Midway",
+      "Skidmore-Clyde&Darlington",
+      "Skidmore-Maryville"
+    ],
+    "system": "NW Electric Coop",
+    "date": "12/22/2026",
+    "devices": "50N/51N",
+    "author": "JPG"
+  },
   "saved_views": {
     "Skidmore-Tarkio": {
       "xmin": 59.15005689216696,
@@ -27,7 +45,9 @@
         "ac6ca880-c3a1-486d-a5a6-22040904335c",
         "8917c9e8-4dc5-47f8-8316-09f38d987bd0",
         "23922521-b8a5-4469-bcc2-8a91a23c11e4"
-      ]
+      ],
+      "report_substation": "Skidmore",
+      "report_feeder_no": "Tarkio"
     },
     "Skidmore-Midway": {
       "xmin": 50.31377777860348,
@@ -41,7 +61,9 @@
         "b3862c99-b163-40fa-b17c-42cc2c7de24a",
         "c016f81e-9d0e-405b-89a5-6a8ab56fc2bd",
         "f2908ece-a4a9-4088-8314-dfccb4e23047"
-      ]
+      ],
+      "report_substation": "Skidmore",
+      "report_feeder_no": "Midway"
     },
     "Skidmore-Clyde&Darlington": {
       "xmin": 10.0,
@@ -55,7 +77,9 @@
         "72e8afde-782b-48c6-979e-9cda2a91fc11",
         "0c7a22b7-2ee6-4e73-a46a-2b9353285e0f",
         "5c7069e6-d4c9-4991-8b03-29a548f8e4f9"
-      ]
+      ],
+      "report_substation": "Skidmore",
+      "report_feeder_no": "Clyde&Darlington"
     },
     "Skidmore-Maryville": {
       "xmin": 10.022046854826385,
@@ -68,7 +92,9 @@
         "f7907fa9-b5c8-4a86-b4ae-bafe82426005",
         "9e4ce74b-ac9d-4224-a2fe-7b0ff389d934",
         "653cad4d-f8ad-4289-a9c8-98b990509c24"
-      ]
+      ],
+      "report_substation": "Skidmore",
+      "report_feeder_no": "Maryville"
     }
   },
   "relays_data": [
@@ -191,11 +217,13 @@
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "None",
-        "color": null,
+        "color": "#1f77b4",
         "is_separator": true,
         "enabled": true
       },
-      "params": {},
+      "params": {
+        "data_source": ""
+      },
       "curve_id": "b14bfe05-8104-464d-b6a4-c16b6ec8d463"
     },
     {
@@ -350,11 +378,13 @@
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "None",
-        "color": null,
+        "color": "#ff7f0e",
         "is_separator": true,
         "enabled": false
       },
-      "params": {},
+      "params": {
+        "data_source": ""
+      },
       "curve_id": "ee36db3c-9c3a-4d4f-89a9-34e6d987247b"
     },
     {
@@ -482,11 +512,13 @@
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "None",
-        "color": null,
+        "color": "#2ca02c",
         "is_separator": true,
         "enabled": false
       },
-      "params": {},
+      "params": {
+        "data_source": ""
+      },
       "curve_id": "65e38881-f6d5-4da9-b37e-b2b807b3ffc5"
     },
     {
@@ -614,11 +646,13 @@
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "None",
-        "color": null,
+        "color": "#d62728",
         "is_separator": true,
         "enabled": false
       },
-      "params": {},
+      "params": {
+        "data_source": ""
+      },
       "curve_id": "67fb42fd-08bb-4043-8e0a-d2a8027b0296"
     },
     {
