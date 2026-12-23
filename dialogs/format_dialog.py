@@ -32,37 +32,6 @@ class FormatDialog(QDialog):
             self.legend_location.addItem(location.title(), location)
         layout.addRow("Legend Location:", self.legend_location)
 
-        # Axis bounds (spin boxes with defaults)
-        self.xmin = QSpinBox()
-        self.xmin.setMinimum(1)
-        self.xmin.setMaximum(100000)
-        self.xmin.setValue(10)
-        self.xmin.setSingleStep(1)
-        layout.addRow("X min (Current A):", self.xmin)
-
-        self.xmax = QSpinBox()
-        self.xmax.setMinimum(1)
-        self.xmax.setMaximum(100000)
-        self.xmax.setValue(10000)
-        self.xmax.setSingleStep(1)
-        layout.addRow("X max (Current A):", self.xmax)
-
-        self.ymin = QDoubleSpinBox()
-        self.ymin.setMinimum(0.001)
-        self.ymin.setMaximum(100)
-        self.ymin.setValue(0.01)
-        self.ymin.setDecimals(2)
-        self.ymin.setSingleStep(0.01)
-        layout.addRow("Y min (Time S):", self.ymin)
-
-        self.ymax = QDoubleSpinBox()
-        self.ymax.setMinimum(0.001)
-        self.ymax.setMaximum(1000)
-        self.ymax.setValue(10)
-        self.ymax.setDecimals(2)
-        self.ymax.setSingleStep(0.1)
-        layout.addRow("Y max (Time S):", self.ymax)
-        
         # Text Size section
         text_size_label = QLabel("Font Sizes")
         text_size_label.setProperty("section", True)

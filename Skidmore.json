@@ -3,10 +3,6 @@
   "chart_settings": {
     "grid_enabled": true,
     "grid_alpha": 0.3,
-    "xmin": 40,
-    "xmax": 921,
-    "ymin": 0.17,
-    "ymax": 60.0,
     "title_fontsize": 18.0,
     "label_fontsize": 14.0,
     "tick_fontsize": 11.0,
@@ -32,74 +28,28 @@
     "devices": "50N/51N",
     "author": "JPG"
   },
-  "saved_views": {
-    "Skidmore-Tarkio": {
-      "xmin": 40,
-      "xmax": 921,
-      "ymin": 0.17,
-      "ymax": 60.0,
-      "enabled_curve_ids": [
-        "b14bfe05-8104-464d-b6a4-c16b6ec8d463",
-        "52a7ef64-3e3f-4bd8-8e0d-0a28dfcd5180",
-        "5e708699-76bf-4419-b2d0-5c947ee5c715",
-        "2eb01ea6-6ebd-4edb-bd41-838fd040f8fb",
-        "c487a836-4553-4de6-85b9-220cdc64c670",
-        "da2e387a-b500-47b9-98ac-70257e5db83f",
-        "c929c2a7-bd34-48a5-82d9-5d4dbc3d4901",
-        "ac6ca880-c3a1-486d-a5a6-22040904335c",
-        "8917c9e8-4dc5-47f8-8316-09f38d987bd0",
-        "23922521-b8a5-4469-bcc2-8a91a23c11e4"
-      ]
+  "tags": [
+    {
+      "name": "Skidmore-Tarkio",
+      "report_substation": "",
+      "report_feeder_no": ""
     },
-    "Skidmore-Midway": {
-      "xmin": 30,
-      "xmax": 1580,
-      "ymin": 0.2,
-      "ymax": 80.0,
-      "enabled_curve_ids": [
-        "ee36db3c-9c3a-4d4f-89a9-34e6d987247b",
-        "29c0c17c-0791-4d4d-8941-07da12adde4d",
-        "e4f27a8d-4b6e-4d33-868f-3a957e55c538",
-        "18c1f516-4e82-4cbf-a54f-1668d8fb9036",
-        "d0445389-4b0d-4829-8106-af88a0cf83ef",
-        "b3862c99-b163-40fa-b17c-42cc2c7de24a",
-        "f50ae8c4-1308-4843-acb2-19db50f36e88",
-        "c016f81e-9d0e-405b-89a5-6a8ab56fc2bd",
-        "f2908ece-a4a9-4088-8314-dfccb4e23047"
-      ]
+    {
+      "name": "Skidmore-Midway",
+      "report_substation": "",
+      "report_feeder_no": ""
     },
-    "Skidmore-Clyde&Darlington": {
-      "xmin": 10.0,
-      "xmax": 809.0183462992692,
-      "ymin": 0.16717566842509513,
-      "ymax": 13.010491288114128,
-      "enabled_curve_ids": [
-        "65e38881-f6d5-4da9-b37e-b2b807b3ffc5",
-        "040d4b3b-4f0d-4f41-bea8-b6b0ad40867b",
-        "2d4b7270-fc59-41f3-96fd-b45dc18c513a",
-        "72e8afde-782b-48c6-979e-9cda2a91fc11",
-        "0c7a22b7-2ee6-4e73-a46a-2b9353285e0f",
-        "5c7069e6-d4c9-4991-8b03-29a548f8e4f9"
-      ],
+    {
+      "name": "Skidmore-Clyde&Darlington",
       "report_substation": "Skidmore",
       "report_feeder_no": "Clyde&Darlington"
     },
-    "Skidmore-Maryville": {
-      "xmin": 10.022046854826385,
-      "xmax": 1133.3147359806705,
-      "ymin": 0.10838289625161135,
-      "ymax": 12.743720254140879,
-      "enabled_curve_ids": [
-        "67fb42fd-08bb-4043-8e0a-d2a8027b0296",
-        "8c3eb3fa-c7b6-485c-9fe8-614c619c7e8d",
-        "f7907fa9-b5c8-4a86-b4ae-bafe82426005",
-        "9e4ce74b-ac9d-4224-a2fe-7b0ff389d934",
-        "653cad4d-f8ad-4289-a9c8-98b990509c24"
-      ],
+    {
+      "name": "Skidmore-Maryville",
       "report_substation": "Skidmore",
       "report_feeder_no": "Maryville"
     }
-  },
+  ],
   "relays_data": [
     {
       "name": "Skidmore: 21P-T",
@@ -249,28 +199,11 @@
     {
       "points": [],
       "style": {
-        "name": "Skidmore-Tarkio",
-        "line_style": "-",
-        "marker_size": 1,
-        "marker_style": "None",
-        "color": "#1f77b4",
-        "is_separator": true,
-        "enabled": true
-      },
-      "params": {
-        "data_source": ""
-      },
-      "curve_id": "b14bfe05-8104-464d-b6a4-c16b6ec8d463"
-    },
-    {
-      "points": [],
-      "style": {
         "name": "Skidmore-Tarkio: 21P-T",
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
-        "color": "#ff0000",
-        "enabled": true
+        "color": "#ff0000"
       },
       "params": {
         "curve_type": "SEL-U3",
@@ -286,7 +219,10 @@
         "relay_id": "7a5232f4-069b-4058-8046-b0081addb57d",
         "curve_name": "Skidmore-Tarkio: 21P-T"
       },
-      "curve_id": "52a7ef64-3e3f-4bd8-8e0d-0a28dfcd5180"
+      "curve_id": "52a7ef64-3e3f-4bd8-8e0d-0a28dfcd5180",
+      "tags": [
+        "Skidmore-Tarkio"
+      ]
     },
     {
       "points": [],
@@ -296,8 +232,7 @@
         "marker_size": 1,
         "marker_style": "None",
         "color": "#ff0000",
-        "is_line": true,
-        "enabled": true
+        "is_line": true
       },
       "params": {
         "curve_type": "Line",
@@ -306,7 +241,10 @@
         "data_source": "",
         "curve_name": "Skidmore-Tarkio: 21P-T Pickup"
       },
-      "curve_id": "5e708699-76bf-4419-b2d0-5c947ee5c715"
+      "curve_id": "5e708699-76bf-4419-b2d0-5c947ee5c715",
+      "tags": [
+        "Skidmore-Tarkio"
+      ]
     },
     {
       "points": [],
@@ -315,8 +253,7 @@
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
-        "color": "#000000",
-        "enabled": true
+        "color": "#000000"
       },
       "params": {
         "curve_type": "SEL-U3",
@@ -332,7 +269,10 @@
         "relay_id": "e384eff9-8d32-49e7-bf1e-b599a2543de8",
         "curve_name": "Tarkio-Northboro: 21P-N"
       },
-      "curve_id": "2eb01ea6-6ebd-4edb-bd41-838fd040f8fb"
+      "curve_id": "2eb01ea6-6ebd-4edb-bd41-838fd040f8fb",
+      "tags": [
+        "Skidmore-Tarkio"
+      ]
     },
     {
       "points": [],
@@ -342,8 +282,7 @@
         "marker_size": 1,
         "marker_style": "None",
         "color": "#000000",
-        "is_line": true,
-        "enabled": true
+        "is_line": true
       },
       "params": {
         "curve_type": "Line",
@@ -352,7 +291,10 @@
         "data_source": "",
         "curve_name": "Tarkio-Northboro: 21P-N Pickup"
       },
-      "curve_id": "c487a836-4553-4de6-85b9-220cdc64c670"
+      "curve_id": "c487a836-4553-4de6-85b9-220cdc64c670",
+      "tags": [
+        "Skidmore-Tarkio"
+      ]
     },
     {
       "points": [],
@@ -361,8 +303,7 @@
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
-        "color": "#000000",
-        "enabled": true
+        "color": "#000000"
       },
       "params": {
         "curve_type": "SEL-U3",
@@ -378,7 +319,10 @@
         "relay_id": "aa6490f3-d23b-4b14-8ff3-5a1d12ab0f17",
         "curve_name": "Tarkio-Atchison&Rockport: 21P-AR"
       },
-      "curve_id": "da2e387a-b500-47b9-98ac-70257e5db83f"
+      "curve_id": "da2e387a-b500-47b9-98ac-70257e5db83f",
+      "tags": [
+        "Skidmore-Tarkio"
+      ]
     },
     {
       "points": [],
@@ -388,8 +332,7 @@
         "marker_size": 1,
         "marker_style": "None",
         "color": "#000000",
-        "is_line": true,
-        "enabled": true
+        "is_line": true
       },
       "params": {
         "curve_type": "Line",
@@ -398,7 +341,10 @@
         "data_source": "",
         "curve_name": "Tarkio-Atchison&Rockport: 21P-AR Pickup"
       },
-      "curve_id": "c929c2a7-bd34-48a5-82d9-5d4dbc3d4901"
+      "curve_id": "c929c2a7-bd34-48a5-82d9-5d4dbc3d4901",
+      "tags": [
+        "Skidmore-Tarkio"
+      ]
     },
     {
       "points": [],
@@ -408,8 +354,7 @@
         "marker_size": 1,
         "marker_style": "None",
         "color": "#1f77b4",
-        "is_line": true,
-        "enabled": true
+        "is_line": true
       },
       "params": {
         "curve_type": "Line",
@@ -418,7 +363,10 @@
         "data_source": "",
         "curve_name": "Min Fault = 283A"
       },
-      "curve_id": "ac6ca880-c3a1-486d-a5a6-22040904335c"
+      "curve_id": "ac6ca880-c3a1-486d-a5a6-22040904335c",
+      "tags": [
+        "Skidmore-Tarkio"
+      ]
     },
     {
       "points": [],
@@ -428,8 +376,7 @@
         "marker_size": 1,
         "marker_style": "None",
         "color": "#1f77b4",
-        "is_line": true,
-        "enabled": true
+        "is_line": true
       },
       "params": {
         "curve_type": "Line",
@@ -438,7 +385,10 @@
         "data_source": "",
         "curve_name": "Max Fault = 580A"
       },
-      "curve_id": "8917c9e8-4dc5-47f8-8316-09f38d987bd0"
+      "curve_id": "8917c9e8-4dc5-47f8-8316-09f38d987bd0",
+      "tags": [
+        "Skidmore-Tarkio"
+      ]
     },
     {
       "points": [
@@ -457,31 +407,17 @@
         "marker_style": "None",
         "marker_size": 1,
         "color": "#FF0000",
-        "is_line": true,
-        "enabled": true
+        "is_line": true
       },
       "params": {
         "orientation": "vertical",
         "data_source": "",
         "curve_name": "Min Buffer @ 444 A = 0.45 S"
       },
-      "curve_id": "23922521-b8a5-4469-bcc2-8a91a23c11e4"
-    },
-    {
-      "points": [],
-      "style": {
-        "name": "Skidmore-Midway",
-        "line_style": "-",
-        "marker_size": 1,
-        "marker_style": "None",
-        "color": "#ff7f0e",
-        "is_separator": true,
-        "enabled": false
-      },
-      "params": {
-        "data_source": ""
-      },
-      "curve_id": "ee36db3c-9c3a-4d4f-89a9-34e6d987247b"
+      "curve_id": "23922521-b8a5-4469-bcc2-8a91a23c11e4",
+      "tags": [
+        "Skidmore-Tarkio"
+      ]
     },
     {
       "points": [],
@@ -490,8 +426,7 @@
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
-        "color": "#ff0000",
-        "enabled": false
+        "color": "#ff0000"
       },
       "params": {
         "curve_type": "SEL-U3",
@@ -507,7 +442,10 @@
         "relay_id": "4ba96159-0f50-40df-9487-714e711ff600",
         "curve_name": "Skidmore-Midway: 21P-M"
       },
-      "curve_id": "29c0c17c-0791-4d4d-8941-07da12adde4d"
+      "curve_id": "29c0c17c-0791-4d4d-8941-07da12adde4d",
+      "tags": [
+        "Skidmore-Midway"
+      ]
     },
     {
       "points": [],
@@ -517,8 +455,7 @@
         "marker_size": 1,
         "marker_style": "None",
         "color": "#ff0000",
-        "is_line": true,
-        "enabled": false
+        "is_line": true
       },
       "params": {
         "curve_type": "Line",
@@ -527,7 +464,10 @@
         "data_source": "",
         "curve_name": "Skidmore-Midway: 21P-M Pickup"
       },
-      "curve_id": "e4f27a8d-4b6e-4d33-868f-3a957e55c538"
+      "curve_id": "e4f27a8d-4b6e-4d33-868f-3a957e55c538",
+      "tags": [
+        "Skidmore-Midway"
+      ]
     },
     {
       "points": [],
@@ -536,8 +476,7 @@
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
-        "color": "#000000",
-        "enabled": false
+        "color": "#000000"
       },
       "params": {
         "curve_type": "SEL-U3",
@@ -553,7 +492,10 @@
         "relay_id": "d8ccc418-58cd-48b8-9301-2391d0788461",
         "curve_name": "Midway-Rockport: 21P-R"
       },
-      "curve_id": "18c1f516-4e82-4cbf-a54f-1668d8fb9036"
+      "curve_id": "18c1f516-4e82-4cbf-a54f-1668d8fb9036",
+      "tags": [
+        "Skidmore-Midway"
+      ]
     },
     {
       "points": [],
@@ -563,8 +505,7 @@
         "marker_size": 1,
         "marker_style": "None",
         "color": "#000000",
-        "is_line": true,
-        "enabled": false
+        "is_line": true
       },
       "params": {
         "curve_type": "Line",
@@ -573,7 +514,10 @@
         "data_source": "",
         "curve_name": "Midway-Rockport: 21P-R Pickup"
       },
-      "curve_id": "d0445389-4b0d-4829-8106-af88a0cf83ef"
+      "curve_id": "d0445389-4b0d-4829-8106-af88a0cf83ef",
+      "tags": [
+        "Skidmore-Midway"
+      ]
     },
     {
       "points": [],
@@ -582,8 +526,7 @@
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
-        "color": "#000000",
-        "enabled": false
+        "color": "#000000"
       },
       "params": {
         "curve_type": "SEL-U3",
@@ -599,7 +542,10 @@
         "relay_id": "246b35b1-294c-4a7f-a294-102f7c77ff37",
         "curve_name": "Midway-Fairport: 21P-F"
       },
-      "curve_id": "b3862c99-b163-40fa-b17c-42cc2c7de24a"
+      "curve_id": "b3862c99-b163-40fa-b17c-42cc2c7de24a",
+      "tags": [
+        "Skidmore-Midway"
+      ]
     },
     {
       "points": [],
@@ -609,8 +555,7 @@
         "marker_size": 1,
         "marker_style": "None",
         "color": "#000000",
-        "is_line": true,
-        "enabled": false
+        "is_line": true
       },
       "params": {
         "curve_type": "Line",
@@ -619,7 +564,10 @@
         "data_source": "",
         "curve_name": "Midway-Fairport: 21P-F Pickup"
       },
-      "curve_id": "f50ae8c4-1308-4843-acb2-19db50f36e88"
+      "curve_id": "f50ae8c4-1308-4843-acb2-19db50f36e88",
+      "tags": [
+        "Skidmore-Midway"
+      ]
     },
     {
       "points": [],
@@ -629,8 +577,7 @@
         "marker_size": 1,
         "marker_style": "None",
         "color": "#1f77b4",
-        "is_line": true,
-        "enabled": false
+        "is_line": true
       },
       "params": {
         "curve_type": "Line",
@@ -639,7 +586,10 @@
         "data_source": "",
         "curve_name": "Min Fault = 784A"
       },
-      "curve_id": "c016f81e-9d0e-405b-89a5-6a8ab56fc2bd"
+      "curve_id": "c016f81e-9d0e-405b-89a5-6a8ab56fc2bd",
+      "tags": [
+        "Skidmore-Midway"
+      ]
     },
     {
       "points": [],
@@ -649,8 +599,7 @@
         "marker_size": 1,
         "marker_style": "None",
         "color": "#1f77b4",
-        "is_line": true,
-        "enabled": false
+        "is_line": true
       },
       "params": {
         "curve_type": "Line",
@@ -659,23 +608,10 @@
         "data_source": "",
         "curve_name": "Max Fault = 1323A"
       },
-      "curve_id": "f2908ece-a4a9-4088-8314-dfccb4e23047"
-    },
-    {
-      "points": [],
-      "style": {
-        "name": "Skidmore-Clyde&Darlington",
-        "line_style": "-",
-        "marker_size": 1,
-        "marker_style": "None",
-        "color": "#2ca02c",
-        "is_separator": true,
-        "enabled": false
-      },
-      "params": {
-        "data_source": ""
-      },
-      "curve_id": "65e38881-f6d5-4da9-b37e-b2b807b3ffc5"
+      "curve_id": "f2908ece-a4a9-4088-8314-dfccb4e23047",
+      "tags": [
+        "Skidmore-Midway"
+      ]
     },
     {
       "points": [],
@@ -684,8 +620,7 @@
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
-        "color": "#ff0000",
-        "enabled": false
+        "color": "#ff0000"
       },
       "params": {
         "curve_name": "Skidmore-Clyde&Darlington: 21P-CD",
@@ -701,7 +636,10 @@
         "max_x": null,
         "relay_id": "396e756a-7832-47b1-b2d5-f28068a712b7"
       },
-      "curve_id": "040d4b3b-4f0d-4f41-bea8-b6b0ad40867b"
+      "curve_id": "040d4b3b-4f0d-4f41-bea8-b6b0ad40867b",
+      "tags": [
+        "Skidmore-Clyde&Darlington"
+      ]
     },
     {
       "points": [],
@@ -710,8 +648,7 @@
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
-        "color": "#000000",
-        "enabled": false
+        "color": "#000000"
       },
       "params": {
         "curve_type": "SEL-U3",
@@ -727,7 +664,10 @@
         "relay_id": "d6d3aec8-5737-4d7c-899e-165e666540df",
         "curve_name": "Darlington-Fairport: 21P-F"
       },
-      "curve_id": "2d4b7270-fc59-41f3-96fd-b45dc18c513a"
+      "curve_id": "2d4b7270-fc59-41f3-96fd-b45dc18c513a",
+      "tags": [
+        "Skidmore-Clyde&Darlington"
+      ]
     },
     {
       "points": [],
@@ -736,8 +676,7 @@
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
-        "color": "#000000",
-        "enabled": false
+        "color": "#000000"
       },
       "params": {
         "curve_name": "Darlington-Hopkins: 21P-H",
@@ -753,7 +692,10 @@
         "max_x": null,
         "relay_id": "11e32fbe-1be1-409d-9e90-6ecb162f2e9f"
       },
-      "curve_id": "72e8afde-782b-48c6-979e-9cda2a91fc11"
+      "curve_id": "72e8afde-782b-48c6-979e-9cda2a91fc11",
+      "tags": [
+        "Skidmore-Clyde&Darlington"
+      ]
     },
     {
       "points": [],
@@ -763,8 +705,7 @@
         "marker_size": 1,
         "marker_style": "None",
         "color": "#1f77b4",
-        "is_line": true,
-        "enabled": false
+        "is_line": true
       },
       "params": {
         "curve_type": "Line",
@@ -773,7 +714,10 @@
         "data_source": "",
         "curve_name": "Min Fault = 110A"
       },
-      "curve_id": "0c7a22b7-2ee6-4e73-a46a-2b9353285e0f"
+      "curve_id": "0c7a22b7-2ee6-4e73-a46a-2b9353285e0f",
+      "tags": [
+        "Skidmore-Clyde&Darlington"
+      ]
     },
     {
       "points": [],
@@ -783,8 +727,7 @@
         "marker_size": 1,
         "marker_style": "None",
         "color": "#1f77b4",
-        "is_line": true,
-        "enabled": false
+        "is_line": true
       },
       "params": {
         "curve_type": "Line",
@@ -793,23 +736,10 @@
         "data_source": "",
         "curve_name": "Max Fault = 669A"
       },
-      "curve_id": "5c7069e6-d4c9-4991-8b03-29a548f8e4f9"
-    },
-    {
-      "points": [],
-      "style": {
-        "name": "Skidmore-Maryville",
-        "line_style": "-",
-        "marker_size": 1,
-        "marker_style": "None",
-        "color": "#d62728",
-        "is_separator": true,
-        "enabled": false
-      },
-      "params": {
-        "data_source": ""
-      },
-      "curve_id": "67fb42fd-08bb-4043-8e0a-d2a8027b0296"
+      "curve_id": "5c7069e6-d4c9-4991-8b03-29a548f8e4f9",
+      "tags": [
+        "Skidmore-Clyde&Darlington"
+      ]
     },
     {
       "points": [],
@@ -818,8 +748,7 @@
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
-        "color": "#ff0000",
-        "enabled": false
+        "color": "#ff0000"
       },
       "params": {
         "curve_name": "Skidmore-Maryville: 21P-MV",
@@ -835,7 +764,10 @@
         "max_x": null,
         "relay_id": "e4d4ac54-311e-4fda-a9d3-4875c159a82c"
       },
-      "curve_id": "8c3eb3fa-c7b6-485c-9fe8-614c619c7e8d"
+      "curve_id": "8c3eb3fa-c7b6-485c-9fe8-614c619c7e8d",
+      "tags": [
+        "Skidmore-Maryville"
+      ]
     },
     {
       "points": [],
@@ -844,8 +776,7 @@
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
-        "color": "#000000",
-        "enabled": false
+        "color": "#000000"
       },
       "params": {
         "curve_name": "Maryville-Hopkins: 21P-H",
@@ -861,7 +792,10 @@
         "max_x": null,
         "relay_id": "9052c52d-5a4a-430d-9900-d130f7bf012d"
       },
-      "curve_id": "f7907fa9-b5c8-4a86-b4ae-bafe82426005"
+      "curve_id": "f7907fa9-b5c8-4a86-b4ae-bafe82426005",
+      "tags": [
+        "Skidmore-Maryville"
+      ]
     },
     {
       "points": [],
@@ -871,8 +805,7 @@
         "marker_size": 1,
         "marker_style": "None",
         "color": "#1f77b4",
-        "is_line": true,
-        "enabled": false
+        "is_line": true
       },
       "params": {
         "curve_type": "Line",
@@ -881,7 +814,10 @@
         "data_source": "",
         "curve_name": "Min Fault = 452A"
       },
-      "curve_id": "9e4ce74b-ac9d-4224-a2fe-7b0ff389d934"
+      "curve_id": "9e4ce74b-ac9d-4224-a2fe-7b0ff389d934",
+      "tags": [
+        "Skidmore-Maryville"
+      ]
     },
     {
       "points": [],
@@ -891,8 +827,7 @@
         "marker_size": 1,
         "marker_style": "None",
         "color": "#1f77b4",
-        "is_line": true,
-        "enabled": false
+        "is_line": true
       },
       "params": {
         "curve_type": "Line",
@@ -901,7 +836,10 @@
         "data_source": "",
         "curve_name": "Max Fault = 981A"
       },
-      "curve_id": "653cad4d-f8ad-4289-a9c8-98b990509c24"
+      "curve_id": "653cad4d-f8ad-4289-a9c8-98b990509c24",
+      "tags": [
+        "Skidmore-Maryville"
+      ]
     }
   ]
 }

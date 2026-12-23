@@ -54,14 +54,15 @@ class IntersectionLineTests(unittest.TestCase):
         self.assertTrue(table.cellWidget(0, 6).isEnabled())
         self.assertTrue(table.cellWidget(1, 5).isEnabled())
 
-        self.window.xmin, self.window.xmax = 20, 2000
-        self.window.ymin, self.window.ymax = 0.02, 20
         self.window.update_plot()
         h_plot, v_plot = self.window.ax.lines[:2]
-        self.assertEqual(list(h_plot.get_xdata()), [20.0, 2000.0])
+        self.assertEqual(
+            list(h_plot.get_xdata()),
+            [self.window.xmin, self.window.xmax]
+        )
         self.assertEqual(list(h_plot.get_ydata()), [0.123456789] * 2)
         self.assertEqual(list(v_plot.get_xdata()), [987.6543219] * 2)
-        self.assertEqual(list(v_plot.get_ydata()), [0.02, 20.0])
+        self.assertEqual(list(v_plot.get_ydata()), [0.1, 100.0])
 
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "project.json")

@@ -1,38 +1,17 @@
-from PyQt5.QtWidgets import QListWidget, QCheckBox
-from PyQt5.QtCore import Qt, QEvent
+from PyQt5.QtWidgets import QListWidget
+from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QKeySequence
 
 
 class CurvesListWidget(QListWidget):
-    """Custom QListWidget that toggles curve visibility with Space key and opens edit with Enter"""
+    """Custom QListWidget with keyboard commands for curve objects."""
     def __init__(self, parent=None):
         super().__init__(parent)
         self.main_window = parent
     
     def keyPressEvent(self, event):
-        """Handle keyboard events: Space=toggle, Enter=edit, Delete=delete, Ctrl+C=copy, Ctrl+V=paste, Ctrl+T=time diff, Ctrl+I=intersections"""
-        if event.key() == Qt.Key_Space:
-            event.accept()
-            current_row = self.currentRow()
-            if current_row >= 0 and current_row < len(self.main_window.curves_data):
-                # Toggle the enabled state
-                is_enabled = self.main_window.curves_data[current_row]['style'].get('enabled', True)
-                self.main_window.curves_data[current_row]['style']['enabled'] = not is_enabled
-                
-                # Update the checkbox visual state
-                item = self.item(current_row)
-                widget = self.itemWidget(item)
-                if widget and hasattr(widget, 'layout'):
-                    # Find the checkbox in the widget
-                    for i in range(widget.layout().count()):
-                        w = widget.layout().itemAt(i).widget()
-                        if isinstance(w, QCheckBox):
-                            w.setChecked(not is_enabled)
-                            break
-                
-                # Redraw plot
-                self.main_window.update_plot()
-        elif event.key() in (Qt.Key_Return, Qt.Key_Enter):
+        """Handle curve editing, deletion, clipboard, and analysis shortcuts."""
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter):
             event.accept()
             current_row = self.currentRow()
             if current_row >= 0:

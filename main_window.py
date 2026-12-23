@@ -6,7 +6,7 @@ from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QHBoxLayout,
                              QTextEdit, QMessageBox, QListWidgetItem, QDialog,
                              QSpinBox, QComboBox, QColorDialog, QFormLayout, QLineEdit,
                              QFileDialog, QStackedWidget, QRadioButton, QDoubleSpinBox,
-                             QCheckBox, QMenu, QScrollArea, QTabWidget, QSplitter, QSizePolicy,
+                             QMenu, QScrollArea, QTabWidget, QSplitter, QSizePolicy,
                              QInputDialog, QAction)
 from PyQt5.QtCore import Qt, QEvent, QSize
 from PyQt5.QtGui import (QFont, QColor, QCursor, QKeySequence, QPainter, QPixmap,
@@ -31,12 +31,13 @@ from html import escape
 from custom_log_ticker import CustomLogTicker
 from widgets import CurvesListWidget
 from dialogs import (
-    FormatDialog, SaveViewDialog, RecallViewDialog, ReportOptionsDialog,
+    FormatDialog, ReportOptionsDialog,
     CurveFormatDialog, AddDeviceDialog, AddCurveDialog, CustomLineDialog,
     LineDialog, EditCustomCurveDialog, EditCurveDialog, RelayDialog,
     EditTransformerDamageCurveDialog, EditLineCurveDialog, FindIntersectionsDialog,
     TimeDifferenceDialog
 )
+from dialogs.tag_assignment_dialog import TagAssignmentDialog
 
 #Note to AI agents: This app version should be incremented every time the program is converted to an executable using pyinstaller. Increment AFTER the conversion.
 APP_VERSION = "v.1" #preliminary
@@ -398,8 +399,9 @@ class LogLogPlotter(QMainWindow):
         self.devices_data = []  # Store device information
         self.current_project_file = None  # Track the currently loaded/saved project file
         self.report_options = {}  # Store report options
-        self.saved_views = {}  # Store saved plot views (name -> view state)
-        self.current_view_title = "Coordination Curves"  # Store the current view name for the graph title
+        self.tags = []
+        self.active_tag = None
+        self.current_view_title = "Coordination Curves"
         self.analysis_dialogs = []  # Store references to non-modal analysis dialogs
         
         # Format settings
@@ -411,8 +413,8 @@ class LogLogPlotter(QMainWindow):
         # Axis bounds (default values)
         self.xmin = 10
         self.xmax = 15000
-        self.ymin = 0.01
-        self.ymax = 15
+        self.ymin = 0.1
+        self.ymax = 100
         # Text size settings
         self.title_fontsize = 18
         self.label_fontsize = 14
@@ -427,8 +429,8 @@ class LogLogPlotter(QMainWindow):
         # Track bounds separately: file bounds vs format bounds vs current zoom bounds
         self.file_xmin = 10
         self.file_xmax = 15000
-        self.file_ymin = 0.01
-        self.file_ymax = 15
+        self.file_ymin = 0.1
+        self.file_ymax = 100
         self.format_xmin = 10
         self.format_xmax = 15000
         self.format_ymin = 0.01
@@ -479,11 +481,6 @@ class LogLogPlotter(QMainWindow):
         add_line_btn = QPushButton("Add Line")
         add_line_btn.clicked.connect(self.open_add_line_dialog)
         curves_layout.addWidget(add_line_btn)
-
-        # Quick actions for curves (stacked vertically)
-        add_separator_btn = QPushButton("Add Separator")
-        add_separator_btn.clicked.connect(self.add_separator)
-        curves_layout.addWidget(add_separator_btn)
 
         curves_label = QLabel("Curves:")
         curves_label.setProperty("section", True)
@@ -554,39 +551,34 @@ class LogLogPlotter(QMainWindow):
         analysis_tab.setLayout(analysis_layout)
         self.left_tabs.addTab(analysis_tab, "Analysis")
 
-        # Views tab (moved from right-side menu)
-        views_tab = QWidget()
-        views_layout = QVBoxLayout()
-        views_layout.setContentsMargins(16, 16, 16, 16)
-        views_layout.setSpacing(10)
-        views_layout.setAlignment(Qt.AlignTop)
+        tags_tab = QWidget()
+        tags_layout = QVBoxLayout()
+        tags_layout.setContentsMargins(16, 16, 16, 16)
+        tags_layout.setSpacing(10)
+        tags_layout.setAlignment(Qt.AlignTop)
 
-        save_view_btn = QPushButton("Save Current View")
-        save_view_btn.clicked.connect(self.save_view)
-        views_layout.addWidget(save_view_btn)
+        add_tag_btn = QPushButton("Add Tag")
+        add_tag_btn.setProperty("primary", True)
+        add_tag_btn.clicked.connect(self.add_tag)
+        tags_layout.addWidget(add_tag_btn)
 
-        saved_views_label = QLabel("Saved Views")
-        saved_views_label.setProperty("section", True)
-        views_layout.addWidget(saved_views_label)
-        self.views_listbox = QListWidget()
-        self.views_listbox.setMinimumHeight(300)
-        #self.views_listbox.setMaximumHeight(400)
-        # Double-click recalls the selected view
-        self.views_listbox.itemDoubleClicked.connect(lambda: self.recall_view())
-        views_layout.addWidget(self.views_listbox)
+        tags_label = QLabel("Filter by tag")
+        tags_label.setProperty("section", True)
+        tags_layout.addWidget(tags_label)
+        self.tags_listbox = QListWidget()
+        self.tags_listbox.setMinimumHeight(300)
+        self.tags_listbox.itemClicked.connect(self._on_tag_selected)
+        tags_layout.addWidget(self.tags_listbox)
 
-        recall_view_btn = QPushButton("Recall View")
-        recall_view_btn.clicked.connect(self.recall_view)
-        views_layout.addWidget(recall_view_btn)
+        delete_tag_btn = QPushButton("Delete Tag")
+        delete_tag_btn.setProperty("danger", True)
+        delete_tag_btn.clicked.connect(self.delete_tag)
+        tags_layout.addWidget(delete_tag_btn)
 
-        delete_view_btn = QPushButton("Delete View")
-        delete_view_btn.setProperty("danger", True)
-        delete_view_btn.clicked.connect(self.delete_view)
-        views_layout.addWidget(delete_view_btn)
-
-        views_layout.addStretch(1)
-        views_tab.setLayout(views_layout)
-        self.left_tabs.addTab(views_tab, "Views")
+        tags_layout.addStretch(1)
+        tags_tab.setLayout(tags_layout)
+        self.left_tabs.addTab(tags_tab, "Tags")
+        self._refresh_tags_list()
 
         # View Options tab (moved last)
         plot_tab = QWidget()
@@ -760,6 +752,210 @@ class LogLogPlotter(QMainWindow):
         import uuid
         return str(uuid.uuid4())
 
+    def _tag_names(self):
+        return [tag["name"] for tag in self.tags]
+
+    def _find_tag(self, name):
+        if not isinstance(name, str):
+            return None
+        key = name.strip().casefold()
+        return next(
+            (tag for tag in self.tags
+             if tag.get("name", "").strip().casefold() == key),
+            None
+        )
+
+    def _register_tag(self, name, metadata=None):
+        clean_name = str(name).strip()
+        if not clean_name:
+            return None
+        existing = self._find_tag(clean_name)
+        if existing:
+            if metadata:
+                existing.update({
+                    key: value
+                    for key, value in metadata.items()
+                    if value is not None
+                })
+            return existing
+        tag = {
+            "name": clean_name,
+            "report_substation": "",
+            "report_feeder_no": "",
+        }
+        if metadata:
+            tag.update(metadata)
+        self.tags.append(tag)
+        return tag
+
+    def _canonical_tag_names(self, names):
+        canonical = []
+        seen = set()
+        for name in names or []:
+            registered = self._register_tag(name)
+            if not registered:
+                continue
+            display_name = registered["name"]
+            key = display_name.casefold()
+            if key not in seen:
+                canonical.append(display_name)
+                seen.add(key)
+        return canonical
+
+    def _refresh_tags_list(self):
+        if not hasattr(self, "tags_listbox"):
+            return
+        self.tags_listbox.blockSignals(True)
+        self.tags_listbox.clear()
+        all_item = QListWidgetItem("All Curves")
+        self.tags_listbox.addItem(all_item)
+        for tag in self.tags:
+            self.tags_listbox.addItem(tag["name"])
+        if self.active_tag is None:
+            self.tags_listbox.setCurrentRow(0)
+        else:
+            matching = self._find_tag(self.active_tag)
+            if matching:
+                index = next(
+                    (i for i in range(1, self.tags_listbox.count())
+                     if self.tags_listbox.item(i).text().casefold()
+                     == matching["name"].casefold()),
+                    0
+                )
+                self.tags_listbox.setCurrentRow(index)
+            else:
+                self.active_tag = None
+                self.current_view_title = "Coordination Curves"
+                self.tags_listbox.setCurrentRow(0)
+        self.tags_listbox.blockSignals(False)
+
+    def _on_tag_selected(self, item):
+        if not item:
+            return
+        self.active_tag = None if item.text() == "All Curves" else item.text()
+        self.current_view_title = self.active_tag or "Coordination Curves"
+        self.update_plot()
+
+    def add_tag(self):
+        name, ok = QInputDialog.getText(self, "Add Tag", "Tag name:")
+        if not ok or not name.strip():
+            return
+        if self._find_tag(name):
+            QMessageBox.warning(self, "Duplicate Tag", "That tag already exists.")
+            return
+        self._register_tag(name)
+        self._refresh_tags_list()
+
+    def delete_tag(self):
+        item = self.tags_listbox.currentItem()
+        if not item or item.text() == "All Curves":
+            QMessageBox.warning(self, "No Tag Selected", "Select a tag to delete.")
+            return
+        name = item.text()
+        reply = QMessageBox.question(
+            self, "Delete Tag",
+            f"Delete tag '{name}' and remove it from all objects?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+        )
+        if reply != QMessageBox.Yes:
+            return
+        self.tags = [
+            tag for tag in self.tags
+            if tag["name"].casefold() != name.casefold()
+        ]
+        for curve in self.curves_data:
+            curve["tags"] = [
+                tag for tag in curve.get("tags", [])
+                if tag.casefold() != name.casefold()
+            ]
+        if self.active_tag and self.active_tag.casefold() == name.casefold():
+            self.active_tag = None
+            self.current_view_title = "Coordination Curves"
+        self._refresh_tags_list()
+        self.update_plot()
+
+    def _attach_tag_editor(self, dialog, existing_tags=None):
+        button = QPushButton("Edit Tags...")
+        dialog._curve_tag_names = self._canonical_tag_names(existing_tags or [])
+
+        def open_editor():
+            assignment = TagAssignmentDialog(
+                self._tag_names(),
+                dialog._curve_tag_names,
+                dialog
+            )
+            if assignment.exec_() != QDialog.Accepted:
+                return
+            dialog._curve_tag_names = assignment.selected_tag_names()
+            self._update_tag_editor_button(button, dialog._curve_tag_names)
+
+        button.clicked.connect(open_editor)
+        self._update_tag_editor_button(button, dialog._curve_tag_names)
+        layout = dialog.layout()
+        if isinstance(layout, QFormLayout):
+            layout.addRow("Tags:", button)
+        elif layout is not None:
+            layout.addWidget(QLabel("Tags:"))
+            layout.addWidget(button)
+        dialog._tag_editor_button = button
+
+    @staticmethod
+    def _update_tag_editor_button(button, tag_names):
+        button.setText(
+            ", ".join(tag_names) if tag_names else "Edit Tags (none assigned)"
+        )
+
+    def _commit_dialog_tags(self, dialog):
+        tags = self._canonical_tag_names(
+            getattr(dialog, "_curve_tag_names", [])
+        )
+        self._refresh_tags_list()
+        return tags
+
+    def _curve_matches_active_tag(self, curve):
+        if self.active_tag is None:
+            return True
+        return any(
+            tag.casefold() == self.active_tag.casefold()
+            for tag in curve.get("tags", [])
+        )
+
+    def _visible_curve_content(self):
+        visible_x = []
+        for curve in self.curves_data:
+            if not self._curve_matches_active_tag(curve):
+                continue
+            params = curve.get("params", {})
+            if params.get("curve_type") == "Line":
+                if params.get("orientation", "vertical") == "vertical":
+                    value = float(params.get("value", 0.0))
+                    if value > 0 and math.isfinite(value):
+                        visible_x.append(value)
+                continue
+            for point in curve.get("points", []):
+                value = float(point[0])
+                if value > 0 and math.isfinite(value):
+                    visible_x.append(value)
+        return visible_x
+
+    def fit_visible_bounds(self):
+        values = self._visible_curve_content()
+        self.ymin = 0.1
+        self.ymax = 100
+        if values:
+            lower = min(values)
+            upper = max(values)
+            log_lower = math.log10(lower)
+            log_upper = math.log10(upper)
+            margin = (log_upper - log_lower) * 0.05
+            if margin == 0:
+                margin = 0.05
+            self.xmin = 10 ** (log_lower - margin)
+            self.xmax = 10 ** (log_upper + margin)
+        else:
+            self.xmin = 10
+            self.xmax = 15000
+
     def format_report_value(self, value, is_integer=False):
         """Format a numeric value for report display with max 3 decimal places.
         If value has fewer than 3 decimal places, it remains untouched.
@@ -787,13 +983,16 @@ class LogLogPlotter(QMainWindow):
 
     def open_add_curve_dialog(self):
         dialog = AddCurveDialog(self, self.relays_data)
+        self._attach_tag_editor(dialog)
         if dialog.exec_() == QDialog.Accepted:
             # AddCurveDialog sets `result_text` with x,y lines for both Custom and SEL
             text = getattr(dialog, 'result_text', '').strip()
             if text:
                 # Store parameters if it's a SEL curve
                 params = getattr(dialog, 'curve_params', {})
-                self.process_curve_text(text, params)
+                self.process_curve_text(
+                    text, params, self._commit_dialog_tags(dialog)
+                )
 
     def open_add_relay_dialog(self):
         dialog = RelayDialog(self)
@@ -963,39 +1162,9 @@ class LogLogPlotter(QMainWindow):
         # Ensure curve has a stable curve_id (for view save/recall)
         if 'curve_id' not in curve_entry:
             curve_entry['curve_id'] = self.generate_curve_id()
-        selected = self.curves_listbox.currentRow()
+        selected = self._selected_curve_index()
         insert_pos = (selected + 1) if selected >= 0 else len(self.curves_data)
         self.insert_curve_at(insert_pos, curve_entry)
-    
-    def add_separator(self):
-        """Add a separator entry to the curve list"""
-        # Ask user for separator name
-        name, ok = QInputDialog.getText(self, "Add Separator", "Enter separator name:")
-        
-        if ok and name:
-            name = name.strip()
-            if not name:
-                name = "--- Separator ---"
-            
-            # Build curve data
-            new_curve = {
-                'points': [],
-                'style': {
-                    'name': name,
-                    'line_style': '-',
-                    'marker_size': 1,
-                    'marker_style': 'None',
-                    'color': None,
-                    'is_separator': True,
-                    'enabled': True
-                },
-                'params': {},
-                'curve_id': self.generate_curve_id()
-            }
-            # Insert below selected row or at bottom
-            selected = self.curves_listbox.currentRow()
-            insert_pos = (selected + 1) if selected >= 0 else len(self.curves_data)
-            self.insert_curve_at(insert_pos, new_curve)
     
     def open_add_line_dialog(self):
         # Create a simple dialog to choose line type
@@ -1042,6 +1211,7 @@ class LogLogPlotter(QMainWindow):
         # Handle Custom Line separately
         if line_type == "Custom":
             custom_dialog = CustomLineDialog(self)
+            self._attach_tag_editor(custom_dialog)
             if custom_dialog.exec_() == QDialog.Accepted:
                 points = custom_dialog.get_points()
                 line_name = f"Custom Line ({points[0][0]:.2f},{points[0][1]:.2f})-({points[1][0]:.2f},{points[1][1]:.2f})"
@@ -1055,31 +1225,36 @@ class LogLogPlotter(QMainWindow):
                         'marker_size': 1,
                         'marker_style': 'None',
                         'color': self.generate_random_color(),
-                        'is_line': True,
-                        'enabled': True
+                        'is_line': True
                     },
                     'params': {
                         'data_source': custom_dialog.data_source.text().strip()
                     },
                     'curve_id': self.generate_curve_id()
                 }
-                selected = self.curves_listbox.currentRow()
+                new_curve["tags"] = self._commit_dialog_tags(custom_dialog)
+                selected = self._selected_curve_index()
                 insert_pos = (selected + 1) if selected >= 0 else len(self.curves_data)
                 self.insert_curve_at(insert_pos, new_curve)
             return
         
         # Open the appropriate line dialog for Horizontal/Vertical
         line_dialog = LineDialog(line_type, self)
+        self._attach_tag_editor(line_dialog)
         if line_dialog.exec_() == QDialog.Accepted:
             position = line_dialog.get_position()
             orientation = 'horizontal' if line_type == 'Horizontal' else 'vertical'
-            selected = self.curves_listbox.currentRow()
+            selected = self._selected_curve_index()
             insert_pos = (selected + 1) if selected >= 0 else len(self.curves_data)
             self.insert_line_curve(
-                insert_pos, orientation, position, line_dialog.data_source.text().strip()
+                insert_pos, orientation, position,
+                line_dialog.data_source.text().strip(),
+                self._commit_dialog_tags(line_dialog)
             )
 
-    def insert_line_curve(self, insert_pos, orientation, position, data_source):
+    def insert_line_curve(
+        self, insert_pos, orientation, position, data_source, tags=None
+    ):
         line_name = f"H-Line (Y={position})" if orientation == 'horizontal' else f"V-Line (X={position})"
         new_curve = {
             'points': [],
@@ -1089,8 +1264,7 @@ class LogLogPlotter(QMainWindow):
                 'marker_size': 1,
                 'marker_style': 'None',
                 'color': self.generate_random_color(),
-                'is_line': True,
-                'enabled': True
+                'is_line': True
             },
             'params': {
                 'curve_type': 'Line',
@@ -1098,11 +1272,12 @@ class LogLogPlotter(QMainWindow):
                 'value': float(position),
                 'data_source': data_source
             },
-            'curve_id': self.generate_curve_id()
+            'curve_id': self.generate_curve_id(),
+            'tags': self._canonical_tag_names(tags or [])
         }
         self.insert_curve_at(insert_pos, new_curve)
     
-    def process_curve_text(self, text: str, params=None):
+    def process_curve_text(self, text: str, params=None, tags=None):
         try:
             text = text.strip()
             if not text:
@@ -1153,13 +1328,13 @@ class LogLogPlotter(QMainWindow):
                         'line_style': '-',
                         'marker_size': 1,
                         'marker_style': 'o',
-                        'color': self.generate_random_color(),
-                        'enabled': True
+                        'color': self.generate_random_color()
                     },
                     'params': params or {},
-                    'curve_id': self.generate_curve_id()
+                    'curve_id': self.generate_curve_id(),
+                    'tags': self._canonical_tag_names(tags or [])
                 }
-                selected = self.curves_listbox.currentRow()
+                selected = self._selected_curve_index()
                 insert_pos = (selected + 1) if selected >= 0 else len(self.curves_data)
                 self.insert_curve_at(insert_pos, new_curve)
             else:
@@ -1170,13 +1345,17 @@ class LogLogPlotter(QMainWindow):
     def clear_curves(self):
         self.curves_data = []
         self.relays_data = []
+        self.tags = []
+        self.active_tag = None
+        self.current_view_title = "Coordination Curves"
         self.curves_listbox.clear()
         self.relays_listbox.clear()
+        self._refresh_tags_list()
         self.update_plot()
     
     def new_project(self):
         """Create a new project"""
-        if self.curves_data or self.relays_data:
+        if self.curves_data or self.relays_data or self.tags:
             reply = QMessageBox.question(self, "New Project", 
                                         "Clear all curves and relays and start a new project?",
                                         QMessageBox.Yes | QMessageBox.No,
@@ -1299,7 +1478,7 @@ class LogLogPlotter(QMainWindow):
             super().keyPressEvent(event)
     
     def delete_selected_curve(self):
-        current_row = self.curves_listbox.currentRow()
+        current_row = self._selected_curve_index()
         if current_row < 0:
             QMessageBox.warning(self, "Warning", "Please select a curve to delete")
             return
@@ -1315,10 +1494,6 @@ class LogLogPlotter(QMainWindow):
         
         if reply == QMessageBox.Yes:
             del self.curves_data[current_row]
-            self.curves_listbox.takeItem(current_row)
-            # Ensure row_index metadata matches current list order
-            self._refresh_curve_list_row_indices()
-
             self.update_plot()
     
     def show_curve_context_menu(self, position):
@@ -1367,7 +1542,7 @@ class LogLogPlotter(QMainWindow):
     
     def copy_selected_curve(self):
         """Copy the selected curve to the system clipboard"""
-        current_row = self.curves_listbox.currentRow()
+        current_row = self._selected_curve_index()
         if current_row < 0:
             QMessageBox.warning(self, "Warning", "Please select a curve to copy")
             return
@@ -1377,7 +1552,8 @@ class LogLogPlotter(QMainWindow):
         curve_data = {
             'points': [[float(x), float(y)] for x, y in curve_item['points']],
             'style': curve_item['style'].copy(),
-            'params': curve_item['params'].copy()
+            'params': curve_item['params'].copy(),
+            'tags': list(curve_item.get('tags', []))
         }
         
         # Convert to JSON and copy to clipboard
@@ -1428,7 +1604,7 @@ class LogLogPlotter(QMainWindow):
             # Only randomize color if it's null in the pasted data
             if new_style.get('color') is None:
                 new_style['color'] = self.generate_random_color()
-            new_style.setdefault('enabled', True)
+            new_style.pop('enabled', None)
 
             params.pop('parent_curve_index', None)
             params.pop('locked_parameters', None)
@@ -1446,24 +1622,33 @@ class LogLogPlotter(QMainWindow):
                     'points': [],
                     'style': new_style,
                     'params': params,
-                    'curve_id': curve_id
+                    'curve_id': curve_id,
+                    'tags': self._canonical_tag_names(
+                        curve_data.get('tags', [])
+                    )
                 }
             elif is_sel_curve or is_tdc_curve:
                 new_curve = {
                     'points': [],
                     'style': new_style,
                     'params': params,
-                    'curve_id': curve_id
+                    'curve_id': curve_id,
+                    'tags': self._canonical_tag_names(
+                        curve_data.get('tags', [])
+                    )
                 }
             else:
                 new_curve = {
                     'points': sorted([(p[0], p[1]) for p in points]),
                     'style': new_style,
                     'params': params,
-                    'curve_id': curve_id
+                    'curve_id': curve_id,
+                    'tags': self._canonical_tag_names(
+                        curve_data.get('tags', [])
+                    )
                 }
 
-            insert_selected = self.curves_listbox.currentRow()
+            insert_selected = self._selected_curve_index()
             insert_pos = (insert_selected + 1) if insert_selected >= 0 else len(self.curves_data)
             # Insert below selection or at bottom
             self.insert_curve_at(insert_pos, new_curve)
@@ -1557,170 +1742,94 @@ class LogLogPlotter(QMainWindow):
     
     def on_curves_reordered(self, parent, start, end, destination, row):
         """Handle drag and drop reordering of curves in the list"""
-        # The list widget has already been reordered, now we need to reorder our data array
-        # Get the new order from the listbox by reading the checkbox row_index properties
-        new_order = []
-        for i in range(self.curves_listbox.count()):
-            item = self.curves_listbox.item(i)
-            widget = self.curves_listbox.itemWidget(item)
-            
-            if widget:
-                # Find the checkbox in the widget
-                checkbox = widget.findChild(QCheckBox)
-                if checkbox:
-                    old_index = checkbox.property('row_index')
-                    if old_index is not None and old_index not in new_order:
-                        new_order.append(old_index)
-        
-        # If row_index bookkeeping is stale (e.g., after deletes), refresh and bail
-        if len(new_order) != len(self.curves_data) or any(idx is None or idx < 0 or idx >= len(self.curves_data) for idx in new_order):
-            self._refresh_curve_list_row_indices()
+        visible_order = [
+            self.curves_listbox.item(i).data(Qt.UserRole)
+            for i in range(self.curves_listbox.count())
+        ]
+        visible_slots = sorted(visible_order)
+        if (
+            len(visible_order) != len(set(visible_order))
+            or any(index is None for index in visible_order)
+            or any(index >= len(self.curves_data) for index in visible_order)
+        ):
+            self._refresh_curve_list()
             return
 
-        # Reorder the unified curves_data array based on the new order
-        if len(new_order) == len(self.curves_data):
-            self.curves_data = [self.curves_data[i] for i in new_order]
-            
-            # Update all checkbox row_index properties to reflect new positions
-            self._refresh_curve_list_row_indices()
-            
-            self.update_plot()
+        reordered = list(self.curves_data)
+        for slot, old_index in zip(visible_slots, visible_order):
+            reordered[slot] = self.curves_data[old_index]
+        self.curves_data = reordered
+        self.update_plot()
 
-    def _refresh_curve_list_row_indices(self):
-        """Reset row_index properties and signal bindings to match list order."""
-        for i in range(self.curves_listbox.count()):
-            item = self.curves_listbox.item(i)
-            widget = self.curves_listbox.itemWidget(item)
-            if widget:
-                checkbox = widget.findChild(QCheckBox)
-                if checkbox:
-                    checkbox.setProperty('row_index', i)
-                    try:
-                        checkbox.stateChanged.disconnect()
-                    except Exception:
-                        pass
-                    checkbox.stateChanged.connect(lambda state, idx=i: self.toggle_curve_visibility(idx, state))
+    def _selected_curve_index(self):
+        item = self.curves_listbox.currentItem()
+        if item is None:
+            return -1
+        index = item.data(Qt.UserRole)
+        return index if isinstance(index, int) else -1
+
+    def _refresh_curve_list(self, selected_curve_index=None):
+        """Refresh the list to show only curves visible for the active tag."""
+        if selected_curve_index is None:
+            selected_curve_index = self._selected_curve_index()
+
+        self.curves_listbox.blockSignals(True)
+        self.curves_listbox.clear()
+        selected_row = -1
+        for index, curve in enumerate(self.curves_data):
+            if not self._curve_matches_active_tag(curve):
+                continue
+            name = curve.get("style", {}).get("name", f"Curve {index + 1}")
+            item, widget, _ = self.create_curve_list_item(name, index)
+            self.curves_listbox.addItem(item)
+            self.curves_listbox.setItemWidget(item, widget)
+            if index == selected_curve_index:
+                selected_row = self.curves_listbox.count() - 1
+        if selected_row >= 0:
+            self.curves_listbox.setCurrentRow(selected_row)
+        self.curves_listbox.blockSignals(False)
     
-    def create_curve_list_item(self, curve_name, is_enabled=True, row_index=None, is_separator=False):
-        """Create a list item with a checkbox for toggling curve visibility"""
+    def create_curve_list_item(self, curve_name, row_index=None):
+        """Create a curve list item; visibility is controlled by tags."""
         item = QListWidgetItem()
-        
-        # Create widget with checkbox and label
         widget = QWidget()
         layout = QHBoxLayout()
         layout.setContentsMargins(5, 2, 5, 2)
-        
-        checkbox = QCheckBox()
-        checkbox.setChecked(is_enabled)
-        
-        # Store row index in checkbox for reference
-        if row_index is not None:
-            checkbox.setProperty('row_index', row_index)
-        
-        # Connect checkbox to toggle visibility
-        checkbox.stateChanged.connect(lambda state, idx=row_index: self.toggle_curve_visibility(idx, state))
-        
         label = QLabel(curve_name)
-        
-        # Apply bold and italic for separators
-        if is_separator:
-            font = QFont("Arial", 10)
-            font.setBold(True)
-            font.setItalic(True)
-            label.setFont(font)
-        
-        layout.addWidget(checkbox)
         layout.addWidget(label)
         layout.addStretch()
         widget.setLayout(layout)
-        
         item.setSizeHint(widget.sizeHint())
-        
-        return item, widget, checkbox
+        item.setData(Qt.UserRole, row_index)
+        return item, widget, None
 
     def insert_curve_at(self, insert_pos, curve_data):
         """Insert a new curve into curves_data and the list UI."""
+        if curve_data.get("style", {}).get("is_separator"):
+            raise ValueError("Separators are no longer supported")
         # Clamp insert position
         insert_pos = max(0, min(insert_pos, len(self.curves_data)))
 
         # Insert the new curve data
+        curve_data.setdefault("tags", [])
+        curve_data["tags"] = self._canonical_tag_names(curve_data["tags"])
+        active_tag = self._find_tag(self.active_tag) if self.active_tag else None
+        if active_tag and not curve_data["tags"]:
+            curve_data["tags"] = [active_tag["name"]]
         self.curves_data.insert(insert_pos, curve_data)
-
-        # Insert into listbox
-        name = curve_data.get('style', {}).get('name', f"Curve {insert_pos+1}")
-        is_enabled = curve_data.get('style', {}).get('enabled', True)
-        is_separator = curve_data.get('style', {}).get('is_separator', False)
-        item, widget, checkbox = self.create_curve_list_item(name, is_enabled, insert_pos, is_separator)
-        self.curves_listbox.insertItem(insert_pos, item)
-        self.curves_listbox.setItemWidget(item, widget)
-
-        # Refresh row indices and selection
-        self._refresh_curve_list_row_indices()
-        self.curves_listbox.setCurrentRow(insert_pos)
-
-        # Redraw
         self.update_plot()
-    
-    def toggle_curve_visibility(self, row_index, state):
-        """Toggle the visibility of a curve based on checkbox state"""
-        if row_index is not None and 0 <= row_index < len(self.curves_data):
-            is_enabled = (state == Qt.Checked)
-            self.curves_data[row_index]['style']['enabled'] = is_enabled
-            
-            # If this is a separator, toggle all curves below it until the next separator
-            if self.curves_data[row_index]['style'].get('is_separator', False):
-                # Find all curves between this separator and the next separator
-                for i in range(row_index + 1, len(self.curves_data)):
-                    # Stop if we hit another separator
-                    if self.curves_data[i]['style'].get('is_separator', False):
-                        break
-                    # Toggle this curve's visibility to match the separator
-                    self.curves_data[i]['style']['enabled'] = is_enabled
-                    
-                    # Update the checkbox in the UI
-                    item = self.curves_listbox.item(i)
-                    widget = self.curves_listbox.itemWidget(item)
-                    if widget:
-                        checkbox = widget.findChild(QCheckBox)
-                        if checkbox:
-                            checkbox.blockSignals(True)
-                            checkbox.setChecked(is_enabled)
-                            checkbox.blockSignals(False)
-            
-            self.update_plot()
+        self._refresh_curve_list(insert_pos)
     
     def edit_selected_curve(self, row=None):
-        current_row = row if row is not None else self.curves_listbox.currentRow()
+        current_row = row if row is not None else self._selected_curve_index()
         if current_row < 0:
             QMessageBox.warning(self, "Warning", "Please select a curve to edit")
             return
 
         # Keep UI selection in sync with the row we are editing
-        if row is not None:
-            self.curves_listbox.setCurrentRow(current_row)
-        
         curve_data = self.curves_data[current_row]
         style = curve_data['style']
         params = curve_data['params']
-        
-        # Check if it's a separator
-        if style.get('is_separator', False):
-            current_name = style.get('name', 'Separator')
-            name, ok = QInputDialog.getText(self, "Edit Separator", "Enter separator name:", text=current_name)
-            if ok and name:
-                name = name.strip()
-                if name:
-                    style['name'] = name
-                    if current_name and name and name != current_name:
-                        self._rename_curve_in_views(current_name, name)
-                    # Update list item
-                    is_enabled = style.get('enabled', True)
-                    new_item, widget, checkbox = self.create_curve_list_item(name, is_enabled, current_row, is_separator=True)
-                    self.curves_listbox.takeItem(current_row)
-                    self.curves_listbox.insertItem(current_row, new_item)
-                    self.curves_listbox.setItemWidget(new_item, widget)
-                    self.curves_listbox.setCurrentRow(current_row)
-            return
         
         # Treat as SEL only if curve_type explicitly denotes an SEL family
         curve_type_val = params.get('curve_type') if params else None
@@ -1731,6 +1840,7 @@ class LogLogPlotter(QMainWindow):
         if is_line_curve:
             # Edit parameterized Line curve
             dialog = EditLineCurveDialog(params, self)
+            self._attach_tag_editor(dialog, curve_data.get("tags", []))
             current_name = style.get('name', '')
             if dialog.exec_() == QDialog.Accepted:
                 # Orientation is fixed from params; only name and value change
@@ -1752,21 +1862,14 @@ class LogLogPlotter(QMainWindow):
                 new_name = dialog.curve_name.text().strip() or (f"H-Line (Y={val})" if orientation == 'horizontal' else f"V-Line (X={val})")
                 new_params['curve_name'] = new_name
                 style['name'] = new_name
-                if new_name != current_name:
-                    self._rename_curve_in_views(current_name, new_name)
-                # No points stored; redraw
-                is_enabled = style.get('enabled', True)
-                new_item, widget, checkbox = self.create_curve_list_item(style['name'], is_enabled, current_row)
-                self.curves_listbox.takeItem(current_row)
-                self.curves_listbox.insertItem(current_row, new_item)
-                self.curves_listbox.setItemWidget(new_item, widget)
-                self.curves_listbox.setCurrentRow(current_row)
+                curve_data["tags"] = self._commit_dialog_tags(dialog)
                 self.update_plot()
             return
 
         if is_tdc_curve:
             # Edit Transformer Damage Curve
             dialog = EditTransformerDamageCurveDialog(params, self)
+            self._attach_tag_editor(dialog, curve_data.get("tags", []))
             current_name = style.get('name', '')
             dialog.curve_name.setText(current_name)
             if dialog.exec_() == QDialog.Accepted:
@@ -1788,8 +1891,6 @@ class LogLogPlotter(QMainWindow):
                 # Update name
                 new_name = name or current_name or "Transformer Damage Curve"
                 style['name'] = new_name
-                if new_name != current_name:
-                    self._rename_curve_in_views(current_name, new_name)
                 # Update params
                 new_params = dict(params)
                 new_params.update({
@@ -1802,19 +1903,14 @@ class LogLogPlotter(QMainWindow):
                     'data_source': dialog.data_source.text().strip()
                 })
                 curve_data['params'] = new_params
-                # Refresh list item
-                is_enabled = style.get('enabled', True)
-                new_item, widget, checkbox = self.create_curve_list_item(style['name'], is_enabled, current_row)
-                self.curves_listbox.takeItem(current_row)
-                self.curves_listbox.insertItem(current_row, new_item)
-                self.curves_listbox.setItemWidget(new_item, widget)
-                self.curves_listbox.setCurrentRow(current_row)
+                curve_data["tags"] = self._commit_dialog_tags(dialog)
                 self.update_plot()
             return
 
         if not is_sel_curve:
             # Edit custom curve
             dialog = EditCustomCurveDialog(curve_data['points'], self, params)
+            self._attach_tag_editor(dialog, curve_data.get("tags", []))
             # Populate curve name field with current curve name
             current_name = style.get('name', '')
             dialog.curve_name.setText(current_name)
@@ -1844,16 +1940,8 @@ class LogLogPlotter(QMainWindow):
                             if new_name:
                                 style['name'] = new_name
                                 new_params['curve_name'] = new_name
-                                if new_name != current_name:
-                                    self._rename_curve_in_views(current_name, new_name)
                             curve_data['params'] = new_params
-                            # Update list item with checkbox
-                            is_enabled = style.get('enabled', True)
-                            new_item, widget, checkbox = self.create_curve_list_item(style['name'], is_enabled, current_row)
-                            self.curves_listbox.takeItem(current_row)
-                            self.curves_listbox.insertItem(current_row, new_item)
-                            self.curves_listbox.setItemWidget(new_item, widget)
-                            self.curves_listbox.setCurrentRow(current_row)
+                            curve_data["tags"] = self._commit_dialog_tags(dialog)
                             self.update_plot()
                         else:
                             QMessageBox.critical(self, "Error", "No valid points entered")
@@ -1863,6 +1951,7 @@ class LogLogPlotter(QMainWindow):
         
         # Edit SEL curve
         dialog = EditCurveDialog(params, self, self.relays_data)
+        self._attach_tag_editor(dialog, curve_data.get("tags", []))
         # Populate curve name field with current curve name
         current_name = style.get('name', '')
         dialog.curve_name.setText(current_name)
@@ -1931,23 +2020,15 @@ class LogLogPlotter(QMainWindow):
                 if new_name:
                     style['name'] = new_name
                     new_params['curve_name'] = new_name
-                    if new_name != current_name:
-                        self._rename_curve_in_views(current_name, new_name)
                 
                 curve_data['params'] = new_params
-                # Update list item with checkbox
-                is_enabled = style.get('enabled', True)
-                new_item, widget, checkbox = self.create_curve_list_item(style['name'], is_enabled, current_row)
-                self.curves_listbox.takeItem(current_row)
-                self.curves_listbox.insertItem(current_row, new_item)
-                self.curves_listbox.setItemWidget(new_item, widget)
-                self.curves_listbox.setCurrentRow(current_row)
+                curve_data["tags"] = self._commit_dialog_tags(dialog)
                 self.update_plot()
             else:
                 QMessageBox.critical(self, "Error", "No valid points in recomputed curve")
     
     def format_selected_curve(self):
-        current_row = self.curves_listbox.currentRow()
+        current_row = self._selected_curve_index()
         if current_row < 0:
             QMessageBox.warning(self, "Warning", "Please select a curve to format")
             return
@@ -1978,11 +2059,6 @@ class LogLogPlotter(QMainWindow):
         dialog.accepted_changes = False
         dialog.grid_enabled.setCurrentText("On" if self.grid_enabled else "Off")
         dialog.grid_alpha.setValue(int(self.grid_alpha * 100))
-        # populate axis bounds from current values or defaults
-        dialog.xmin.setValue(int(self.xmin) if self.xmin is not None else 10)
-        dialog.xmax.setValue(int(self.xmax) if self.xmax is not None else 10000)
-        dialog.ymin.setValue(self.ymin if self.ymin is not None else 0.01)
-        dialog.ymax.setValue(self.ymax if self.ymax is not None else 10)
         # populate text sizes
         dialog.title_fontsize.setValue(self.title_fontsize)
         dialog.label_fontsize.setValue(self.label_fontsize)
@@ -1993,15 +2069,6 @@ class LogLogPlotter(QMainWindow):
         def on_apply_clicked():
             self.grid_enabled = dialog.grid_enabled.currentText() == "On"
             self.grid_alpha = dialog.grid_alpha.value() / 100.0
-            self.xmin = dialog.xmin.value()
-            self.xmax = dialog.xmax.value()
-            self.ymin = dialog.ymin.value()
-            self.ymax = dialog.ymax.value()
-            # Store as format bounds so Reset Zoom returns here
-            self.format_xmin = self.xmin
-            self.format_xmax = self.xmax
-            self.format_ymin = self.ymin
-            self.format_ymax = self.ymax
             self.title_fontsize = dialog.title_fontsize.value()
             self.label_fontsize = dialog.label_fontsize.value()
             self.tick_fontsize = dialog.tick_fontsize.value()
@@ -2031,7 +2098,10 @@ class LogLogPlotter(QMainWindow):
     #     else:
     #         menu.exec_(QCursor.pos())
     
-    def update_plot(self):
+    def update_plot(self, auto_fit=True):
+        if auto_fit:
+            self.fit_visible_bounds()
+        self._refresh_curve_list()
         self.ax.clear()
         try:
             self.ax.set_xlim(self.xmin, self.xmax)
@@ -2065,12 +2135,7 @@ class LogLogPlotter(QMainWindow):
             else:
                 curve = curve_data['points']
             
-            # Skip disabled curves
-            if not style.get('enabled', True):
-                continue
-            
-            # Skip separators (they don't get plotted)
-            if style.get('is_separator', False):
+            if not self._curve_matches_active_tag(curve_data):
                 continue
             
             # Skip empty curves
@@ -2196,11 +2261,7 @@ class LogLogPlotter(QMainWindow):
         self.canvas.draw()
 
     def reset_zoom(self):
-        """Reset zoom to the bounds saved in the loaded file"""
-        self.xmin = self.file_xmin
-        self.xmax = self.file_xmax
-        self.ymin = self.file_ymin
-        self.ymax = self.file_ymax
+        """Reset zoom to the automatically fitted visible-content bounds."""
         if hasattr(self, 'reset_zoom_button') and self.reset_zoom_button:
             self.reset_zoom_button.setVisible(False)
         self.update_plot()
@@ -2297,241 +2358,37 @@ class LogLogPlotter(QMainWindow):
         if hasattr(self, 'reset_zoom_button') and self.reset_zoom_button:
             self.reset_zoom_button.setVisible(True)
 
-        # Redraw the plot
-        self.update_plot()
+        # Redraw while preserving the manually selected bounds.
+        self.update_plot(auto_fit=False)
 
     def open_report_options_dialog(self):
         """Open the report options dialog"""
         dialog = ReportOptionsDialog(
-            self.report_options, self.saved_views, self
+            self.report_options, self.tags, self
         )
         if dialog.exec_() == QDialog.Accepted:
             options = dialog.get_report_options()
-            view_details = options.pop('view_details')
+            tag_details = options.pop('tag_details')
+            tag_order = options.pop('tag_order', self._tag_names())
             self.report_options = options
-            for view_name, details in view_details.items():
-                if view_name in self.saved_views:
-                    self.saved_views[view_name]['report_substation'] = details[
-                        'substation'
-                    ]
-                    self.saved_views[view_name]['report_feeder_no'] = details[
-                        'feeder_no'
-                    ]
-
-    def save_view(self):
-        """Save current plot bounds and curve visibility state via the new Views tab dialog"""
-        # Ensure all curves have IDs before capturing enabled states
-        self.ensure_curve_ids()
-        dialog = SaveViewDialog(self.saved_views, self)
-        if dialog.exec_() == QDialog.Accepted:
-            view_name = dialog.get_view_name()
-            if not view_name:
-                QMessageBox.warning(self, "Warning", "Please enter a view name")
-                return
-            
-            # Dialog handles mode (overwrite vs. save as new), so no extra confirmation needed
-            # Create view state dictionary with just bounds
-            view_state = {
-                'xmin': self.xmin,
-                'xmax': self.xmax,
-                'ymin': self.ymin,
-                'ymax': self.ymax
-            }
-            
-            # Store which curves are enabled for this view by curve ID (stable identifier)
-            enabled_curve_ids = []
-            for curve_data in self.curves_data:
-                if curve_data['style'].get('enabled', True):
-                    curve_id = curve_data.get('curve_id')
-                    if curve_id:
-                        enabled_curve_ids.append(curve_id)
-            view_state['enabled_curve_ids'] = enabled_curve_ids
-            
-            self.saved_views[view_name] = view_state
-            # Update left-side views list if present
-            if hasattr(self, 'views_listbox') and self.views_listbox is not None:
-                # Refresh list to include the (possibly new) name
-                self.views_listbox.clear()
-                for vn in sorted(self.saved_views.keys()):
-                    self.views_listbox.addItem(vn)
-            
-            QMessageBox.information(self, "Saved", f"View '{view_name}' saved successfully")
-
-    def save_current_view(self):
-        """Save current view via inline prompt and update the Views tab list"""
-        # Ensure all curves have IDs before capturing enabled states
-        self.ensure_curve_ids()
-        name, ok = QInputDialog.getText(self, "Save View", "Enter view name:")
-        if not ok or not name.strip():
-            return
-        view_name = name.strip()
-
-        # If exists, confirm overwrite
-        if view_name in self.saved_views:
-            reply = QMessageBox.question(
-                self,
-                "Overwrite View",
-                f"View '{view_name}' already exists. Overwrite?",
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
-            )
-            if reply != QMessageBox.Yes:
-                return
-
-        # Create view state
-        view_state = {
-            'xmin': self.xmin,
-            'xmax': self.xmax,
-            'ymin': self.ymin,
-            'ymax': self.ymax,
-            'enabled_curve_ids': [cd.get('curve_id') for cd in self.curves_data if cd['style'].get('enabled', True) and cd.get('curve_id')]
-        }
-        self.saved_views[view_name] = view_state
-
-        # Update Views list
-        if hasattr(self, 'views_listbox') and self.views_listbox is not None:
-            self.views_listbox.clear()
-            for vn in sorted(self.saved_views.keys()):
-                self.views_listbox.addItem(vn)
-        QMessageBox.information(self, "Saved", f"View '{view_name}' saved successfully")
-    
-    def recall_view(self):
-        """Recall a previously saved view (from Views tab if selection exists, otherwise via dialog)"""
-        if not self.saved_views:
-            QMessageBox.warning(self, "Warning", "No saved views available")
-            return
-
-        # Prefer left-side selection if available
-        if hasattr(self, 'views_listbox') and self.views_listbox is not None:
-            current_item = self.views_listbox.currentItem()
-        else:
-            current_item = None
-
-        if current_item is not None:
-            view_name = current_item.text()
-            if view_name not in self.saved_views:
-                QMessageBox.warning(self, "Warning", "Please select a valid view")
-                return
-            view_state = self.saved_views[view_name]
-            # Set graph title
-            self.current_view_title = view_name
-            # Apply bounds
-            self.xmin = view_state.get('xmin', 10)
-            self.xmax = view_state.get('xmax', 15000)
-            self.ymin = view_state.get('ymin', 0.01)
-            self.ymax = view_state.get('ymax', 15)
-            # Apply curve visibility using curve IDs
-            enabled_curve_ids = set(view_state.get('enabled_curve_ids', []))
-            for curve_data in self.curves_data:
-                cid = curve_data.get('curve_id')
-                curve_data['style']['enabled'] = cid in enabled_curve_ids
-            # Sync checkboxes
-            for i in range(self.curves_listbox.count()):
-                item = self.curves_listbox.item(i)
-                widget = self.curves_listbox.itemWidget(item)
-                if widget and i < len(self.curves_data):
-                    checkbox = widget.findChild(QCheckBox)
-                    if checkbox:
-                        checkbox.blockSignals(True)
-                        checkbox.setChecked(self.curves_data[i]['style'].get('enabled', True))
-                        checkbox.blockSignals(False)
-            self.update_plot()
-            QMessageBox.information(self, "Recalled", f"View '{view_name}' recalled")
-            return
-
-        # Fallback to dialog-driven recall when no selection is made
-        dialog = RecallViewDialog(self.saved_views, self)
-        result = dialog.exec_()
-        if result != QDialog.Accepted:
-            return
-        view_name = dialog.get_selected_view()
-        if not view_name or view_name not in self.saved_views:
-            QMessageBox.warning(self, "Warning", "Please select a view to recall")
-            return
-        view_state = self.saved_views[view_name]
-        self.current_view_title = view_name
-        self.xmin = view_state.get('xmin', 10)
-        self.xmax = view_state.get('xmax', 15000)
-        self.ymin = view_state.get('ymin', 0.01)
-        self.ymax = view_state.get('ymax', 15)
-        enabled_curve_ids = set(view_state.get('enabled_curve_ids', []))
-        for curve_data in self.curves_data:
-            cid = curve_data.get('curve_id')
-            curve_data['style']['enabled'] = cid in enabled_curve_ids
-        for i in range(self.curves_listbox.count()):
-            item = self.curves_listbox.item(i)
-            widget = self.curves_listbox.itemWidget(item)
-            if widget and i < len(self.curves_data):
-                checkbox = widget.findChild(QCheckBox)
-                if checkbox:
-                    checkbox.blockSignals(True)
-                    checkbox.setChecked(self.curves_data[i]['style'].get('enabled', True))
-                    checkbox.blockSignals(False)
-        self.update_plot()
-        QMessageBox.information(self, "Recalled", f"View '{view_name}' recalled")
-
-    def delete_view(self):
-        """Delete a saved view selected in the Views tab"""
-        if not hasattr(self, 'views_listbox') or self.views_listbox is None:
-            return
-        current_item = self.views_listbox.currentItem()
-        if not current_item:
-            QMessageBox.warning(self, "Warning", "Please select a view to delete")
-            return
-        view_name = current_item.text()
-        if view_name not in self.saved_views:
-            return
-        reply = QMessageBox.question(
-            self,
-            "Delete View",
-            f"Are you sure you want to delete view '{view_name}'?",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
-        )
-        if reply == QMessageBox.Yes:
-            del self.saved_views[view_name]
-            self.views_listbox.takeItem(self.views_listbox.currentRow())
-            QMessageBox.information(self, "Deleted", f"View '{view_name}' deleted")
-
-    def _rename_curve_in_views(self, old_name, new_name):
-        """Update saved views and per-curve view memberships when a curve is renamed"""
-        if not old_name or not new_name or old_name == new_name:
-            return
-
-        # Update saved views (enabled_curves lists)
-        for view_state in self.saved_views.values():
-            enabled = view_state.get('enabled_curves')
-            if enabled:
-                updated = [new_name if n == old_name else n for n in enabled]
-                # Remove potential duplicates while preserving order
-                seen = set()
-                deduped = []
-                for name in updated:
-                    if name not in seen:
-                        seen.add(name)
-                        deduped.append(name)
-                view_state['enabled_curves'] = deduped
-
-        # Update per-curve 'views' membership lists in curves_data
-        for curve_data in self.curves_data:
-            style = curve_data['style']
-            if 'views' in style and style.get('name') == new_name:
-                # For the renamed curve, nothing to change; keep its views list
-                continue
-            if 'views' in style and style.get('name') == old_name:
-                # If any lingering old-name entries (unlikely), keep them with old name
-                # No rename needed; the curve itself got renamed already where called
-                continue
-
-        # Also ensure the renamed curve's own style keeps its views list intact
-        # (already preserved since we didn't touch it here)
+            for tag_name, details in tag_details.items():
+                tag = self._find_tag(tag_name)
+                if tag:
+                    tag['report_substation'] = details['substation']
+                    tag['report_feeder_no'] = details['feeder_no']
+            ordered = [self._find_tag(name) for name in tag_order]
+            self.tags = [tag for tag in ordered if tag] + [
+                tag for tag in self.tags
+                if tag not in [candidate for candidate in ordered if candidate]
+            ]
+            self._refresh_tags_list()
 
     def generate_report(self):
-        """Generate a PDF report with chart and curve parameters"""
-        if not self.saved_views:
+        """Generate one PDF page for every defined tag."""
+        if not self.tags:
             QMessageBox.warning(
-                self, "No Saved Views",
-                "Save at least one view before generating a report."
+                self, "No Tags",
+                "Create at least one tag before generating a report."
             )
             return
 
@@ -2545,10 +2402,10 @@ class LogLogPlotter(QMainWindow):
         if not fname.lower().endswith('.pdf'):
             fname = fname + '.pdf'
 
-        self._generate_saved_views_report(fname)
+        self._generate_tags_report(fname)
 
-    def _generate_saved_views_report(self, fname):
-        """Generate one PDF page for each saved view."""
+    def _generate_tags_report(self, fname):
+        """Generate one PDF page for each tag."""
         try:
             doc = SimpleDocTemplate(fname, pagesize=letter,
                                    rightMargin=0.5*inch, leftMargin=0.5*inch,
@@ -2583,36 +2440,17 @@ class LogLogPlotter(QMainWindow):
             original_state = {
                 'bounds': (self.xmin, self.xmax, self.ymin, self.ymax),
                 'title': self.current_view_title,
-                'enabled': [curve['style'].get('enabled', True)
-                            for curve in self.curves_data],
+                'active_tag': self.active_tag,
                 'dark_mode': self.dark_mode
             }
 
             try:
                 self.dark_mode = False
-                configured_order = self.report_options.get('view_order', [])
-                ordered_views = list(configured_order)
-                ordered_views.extend(
-                    name for name in sorted(self.saved_views)
-                    if name not in ordered_views
-                )
-                included_views = set(
-                    self.report_options.get('included_views', ordered_views)
-                )
-                ordered_views = [
-                    name for name in ordered_views
-                    if name in self.saved_views and name in included_views
-                ]
-                if not ordered_views:
-                    QMessageBox.warning(
-                        self, "No Views Selected",
-                        "Select at least one saved view in Report Options."
-                    )
-                    return
-
-                for page_index, view_name in enumerate(ordered_views):
-                    view_state = self.saved_views[view_name]
-                    self._apply_saved_view_state(view_name, view_state)
+                ordered_tags = list(self.tags)
+                for page_index, tag in enumerate(ordered_tags):
+                    tag_name = tag["name"]
+                    self.active_tag = tag_name
+                    self.current_view_title = tag_name
                     self.update_plot()
 
                     temp_img_path = os.path.join(
@@ -2645,9 +2483,9 @@ class LogLogPlotter(QMainWindow):
 
                     metadata_items = [
                         ("System", self.report_options.get('system', '')),
-                        ("Substation", view_state.get('report_substation', '')),
+                        ("Substation", tag.get('report_substation', '')),
                         ("Devices", self.report_options.get('devices', '')),
-                        ("Feeder No.", view_state.get('report_feeder_no', '')),
+                        ("Feeder No.", tag.get('report_feeder_no', '')),
                         ("Author", self.report_options.get('author', '')),
                         ("Date", self.report_options.get('date', '')),
                     ]
@@ -2695,7 +2533,7 @@ class LogLogPlotter(QMainWindow):
                         story.append(Paragraph("Curve Parameters", section_style))
                         story.append(table)
 
-                    if page_index < len(ordered_views) - 1:
+                    if page_index < len(ordered_tags) - 1:
                         story.append(PageBreak())
 
                 doc.build(
@@ -2730,46 +2568,21 @@ class LogLogPlotter(QMainWindow):
         )
         canvas.restoreState()
 
-    def _apply_saved_view_state(self, view_name, view_state):
-        """Apply a saved view without opening the recall dialog."""
-        self.current_view_title = view_name
-        self.xmin = view_state.get('xmin', 10)
-        self.xmax = view_state.get('xmax', 15000)
-        self.ymin = view_state.get('ymin', 0.01)
-        self.ymax = view_state.get('ymax', 15)
-        enabled_curve_ids = set(view_state.get('enabled_curve_ids', []))
-        for curve in self.curves_data:
-            curve['style']['enabled'] = curve.get('curve_id') in enabled_curve_ids
-
     def _restore_report_state(self, state):
         """Restore the interactive chart after report rendering."""
         self.xmin, self.xmax, self.ymin, self.ymax = state['bounds']
         self.current_view_title = state['title']
         self.dark_mode = state['dark_mode']
-        for curve, enabled in zip(self.curves_data, state['enabled']):
-            curve['style']['enabled'] = enabled
-        self._sync_curve_list_checkboxes()
-        self.update_plot()
-
-    def _sync_curve_list_checkboxes(self):
-        """Synchronize curve visibility checkboxes with current curve state."""
-        for index in range(min(self.curves_listbox.count(), len(self.curves_data))):
-            widget = self.curves_listbox.itemWidget(self.curves_listbox.item(index))
-            checkbox = widget.findChild(QCheckBox) if widget else None
-            if checkbox:
-                checkbox.blockSignals(True)
-                checkbox.setChecked(
-                    self.curves_data[index]['style'].get('enabled', True)
-                )
-                checkbox.blockSignals(False)
+        self.active_tag = state['active_tag']
+        self._refresh_tags_list()
+        self.update_plot(auto_fit=False)
 
     def _build_report_curve_table(self, styles):
         """Build the curve parameter table for the currently rendered view."""
         non_italic_curves = [
             (index, curve)
             for index, curve in enumerate(self.curves_data)
-            if not curve['style'].get('is_separator')
-            and curve['style'].get('enabled', True)
+            if self._curve_matches_active_tag(curve)
         ]
 
         if non_italic_curves:
@@ -2981,8 +2794,7 @@ class LogLogPlotter(QMainWindow):
         for idx1 in range(len(self.curves_data)):
             curve_data1 = self.curves_data[idx1]
             
-            # Skip disabled curves
-            if not curve_data1['style'].get('enabled', True):
+            if not self._curve_matches_active_tag(curve_data1):
                 continue
             
             # Get points for curve 1 (compute if parameterized line)
@@ -3010,8 +2822,7 @@ class LogLogPlotter(QMainWindow):
             for idx2 in range(idx1 + 1, len(self.curves_data)):
                 curve_data2 = self.curves_data[idx2]
                 
-                # Skip disabled curves
-                if not curve_data2['style'].get('enabled', True):
+                if not self._curve_matches_active_tag(curve_data2):
                     continue
                 
                 # Get points for curve 2 (compute if parameterized line)
@@ -3179,10 +2990,6 @@ class LogLogPlotter(QMainWindow):
             'chart_settings': {
                 'grid_enabled': self.grid_enabled,
                 'grid_alpha': self.grid_alpha,
-                'xmin': self.xmin,
-                'xmax': self.xmax,
-                'ymin': self.ymin,
-                'ymax': self.ymax,
                 'title_fontsize': self.title_fontsize,
                 'label_fontsize': self.label_fontsize,
                 'tick_fontsize': self.tick_fontsize,
@@ -3190,7 +2997,7 @@ class LogLogPlotter(QMainWindow):
                 'legend_location': self.legend_location
             },
             'report_options': self.report_options,
-            'saved_views': self.saved_views,
+            'tags': self.tags,
             'relays_data': self.relays_data,
             'curves_data': [],  # Unified structure with points, style, params, and curve_id together
             # 'devices_data': self.devices_data  # Device information (disabled)
@@ -3211,7 +3018,8 @@ class LogLogPlotter(QMainWindow):
                     'points': [],
                     'style': curve_data['style'],
                     'params': params,
-                    'curve_id': curve_data.get('curve_id')
+                    'curve_id': curve_data.get('curve_id'),
+                    'tags': curve_data.get('tags', [])
                 }
             else:
                 # For custom curves, save all points
@@ -3219,7 +3027,8 @@ class LogLogPlotter(QMainWindow):
                     'points': [[float(x), float(y)] for x, y in curve_data['points']],
                     'style': curve_data['style'],
                     'params': params,
-                    'curve_id': curve_data.get('curve_id')
+                    'curve_id': curve_data.get('curve_id'),
+                    'tags': curve_data.get('tags', [])
                 }
             project_data['curves_data'].append(unified_entry)
         
@@ -3228,11 +3037,17 @@ class LogLogPlotter(QMainWindow):
     def _has_unsaved_changes(self):
         """Check if there are unsaved changes compared to the saved file"""
         # If no curves exist and no file exists, no unsaved changes
-        if not self.curves_data and not self.relays_data and not self.current_project_file:
+        if (
+            not self.curves_data and not self.relays_data and not self.tags
+            and not self.current_project_file
+        ):
             return False
         
         # If project content exists but no file, there are unsaved changes
-        if (self.curves_data or self.relays_data) and not self.current_project_file:
+        if (
+            (self.curves_data or self.relays_data or self.tags)
+            and not self.current_project_file
+        ):
             return True
         
         # If file exists, compare current state with saved state
@@ -3305,21 +3120,12 @@ class LogLogPlotter(QMainWindow):
             # Clear existing curves
             self.clear_curves()
             
-            # Load chart settings
+            # Chart bounds are derived from visible content.
             self.legend_location = 'upper left'
             if 'chart_settings' in project_data:
                 settings = project_data['chart_settings']
                 self.grid_enabled = settings.get('grid_enabled', True)
                 self.grid_alpha = settings.get('grid_alpha', 0.3)
-                self.xmin = settings.get('xmin', 10)
-                self.xmax = settings.get('xmax', 15000)
-                self.ymin = settings.get('ymin', 0.01)
-                self.ymax = settings.get('ymax', 15)
-                # Save the file bounds so Reset Zoom returns to these
-                self.file_xmin = self.xmin
-                self.file_xmax = self.xmax
-                self.file_ymin = self.ymin
-                self.file_ymax = self.ymax
                 self.title_fontsize = settings.get('title_fontsize', 18)
                 self.label_fontsize = settings.get('label_fontsize', 14)
                 self.tick_fontsize = settings.get('tick_fontsize', 11)
@@ -3330,14 +3136,38 @@ class LogLogPlotter(QMainWindow):
             if 'report_options' in project_data:
                 self.report_options = project_data['report_options']
             
-            # Load saved views
-            if 'saved_views' in project_data:
-                self.saved_views = project_data['saved_views']
-                # Populate Views tab list if available
-                if hasattr(self, 'views_listbox') and self.views_listbox is not None:
-                    self.views_listbox.clear()
-                    for vn in sorted(self.saved_views.keys()):
-                        self.views_listbox.addItem(vn)
+            self.tags = []
+            legacy_curve_tags = {}
+            raw_tags = project_data.get('tags', [])
+            if isinstance(raw_tags, list):
+                for raw_tag in raw_tags:
+                    if isinstance(raw_tag, str):
+                        self._register_tag(raw_tag)
+                    elif isinstance(raw_tag, dict) and raw_tag.get("name"):
+                        self._register_tag(raw_tag["name"], raw_tag)
+
+            if not raw_tags:
+                legacy_views = project_data.get('saved_views', {})
+                if isinstance(legacy_views, dict):
+                    for view_name, view_state in legacy_views.items():
+                        if not isinstance(view_state, dict):
+                            continue
+                        self._register_tag(view_name, {
+                            "report_substation": view_state.get(
+                                "report_substation", ""
+                            ),
+                            "report_feeder_no": view_state.get(
+                                "report_feeder_no", ""
+                            ),
+                        })
+                        for curve_id in view_state.get(
+                            'enabled_curve_ids', []
+                        ):
+                            legacy_curve_tags.setdefault(curve_id, []).append(
+                                view_name
+                            )
+            self.active_tag = None
+            self._refresh_tags_list()
             
             # Devices loading disabled/hidden
             self.devices_data = []
@@ -3372,6 +3202,9 @@ class LogLogPlotter(QMainWindow):
                     params.pop("parent_curve_index", None)
                     params.pop("locked_parameters", None)
                     style.pop("is_child_curve", None)
+                    if style.get("is_separator"):
+                        continue
+                    style.pop("is_separator", None)
 
                     relay_id = params.get("relay_id")
                     if relay_id is not None:
@@ -3493,27 +3326,26 @@ class LogLogPlotter(QMainWindow):
                     # Only randomize color if it's null in the loaded data
                     if style.get('color') is None:
                         style['color'] = self.generate_random_color()
-                    style.setdefault('enabled', True)
+                    style.pop('enabled', None)
                     
                     # Create curve_data entry with top-level curve_id only
                     curve_data = {
                         'points': point_list,
                         'style': style,
                         'params': params,
-                        'curve_id': curve_entry.get('curve_id') or self.generate_curve_id()
+                        'curve_id': curve_entry.get('curve_id') or self.generate_curve_id(),
+                        'tags': self._canonical_tag_names(
+                            list(curve_entry.get('tags', []))
+                            + legacy_curve_tags.get(
+                                curve_entry.get('curve_id'), []
+                            )
+                        ),
                     }
                     
                     self.curves_data.append(curve_data)
                     
-                    # Add to listbox with checkbox
-                    name = style.get('name', f'Curve {i+1}')
-                    is_enabled = style.get('enabled', True)
-                    is_separator = style.get('is_separator', False)
-                    row_index = i
-                    item, widget, checkbox = self.create_curve_list_item(name, is_enabled, row_index, is_separator)
-                    self.curves_listbox.addItem(item)
-                    self.curves_listbox.setItemWidget(item, widget)
-            
+            self.ymin = 0.1
+            self.ymax = 100
             self.update_plot()
             self.current_project_file = project_file
             self._set_project_window_title()

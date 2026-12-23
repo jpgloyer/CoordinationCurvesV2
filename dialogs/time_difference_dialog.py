@@ -83,18 +83,18 @@ class TimeDifferenceDialog(QDialog):
         self.connect_plot_clicks()
     
     def _build_valid_curve_list(self):
-        """Build list of valid curve indices (exclude separators and vertical lines)"""
+        """Build list of visible, selectable curve indices."""
         self.valid_curve_indices = []
         for i, curve_data in enumerate(self.curves_data):
             style = curve_data.get('style', {})
             params = curve_data.get('params', {})
-            # Skip separators
-            if style.get('is_separator', False):
-                continue
             # Skip vertical lines (but allow horizontal lines)
             if style.get('is_line', False) and params.get('orientation') == 'vertical':
                 continue
-            if style.get('enabled', True):
+            if (
+                self.parent_window is None
+                or self.parent_window._curve_matches_active_tag(curve_data)
+            ):
                 self.valid_curve_indices.append(i)
     
     def connect_plot_clicks(self):
@@ -470,7 +470,7 @@ class TimeDifferenceDialog(QDialog):
                 'curve_id': self.parent_window.generate_curve_id()
             }
             # Insert just below selected line, else at bottom
-            selected = self.parent_window.curves_listbox.currentRow()
+            selected = self.parent_window._selected_curve_index()
             insert_pos = (selected + 1) if selected >= 0 else len(self.parent_window.curves_data)
             self.parent_window.insert_curve_at(insert_pos, new_curve)
             # Clear selected curves so they are no longer drawn bold
