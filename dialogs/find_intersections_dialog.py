@@ -10,7 +10,7 @@ class FindIntersectionsDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Find Intersections")
-        self.setGeometry(300, 300, 500, 600)
+        self.setGeometry(300, 300, 1050, 600)
         
         self.parent_window = parent
         self.intersections_data = []  # Store results: [(x, y, curve1_name, curve2_name), ...]
@@ -28,9 +28,10 @@ class FindIntersectionsDialog(QDialog):
         main_layout.addWidget(self.results_label)
         
         self.results_table = QTableWidget()
-        self.results_table.setColumnCount(5)
+        self.results_table.setColumnCount(7)
         self.results_table.setHorizontalHeaderLabels([
-            "Curve 1", "Curve 2", "Current (A)", "Time (s)", "Marker"
+            "Curve 1", "Curve 2", "Current (A)", "Time (s)", "Marker",
+            "Horizontal Line", "Vertical Line"
         ])
         self.results_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.results_table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -43,6 +44,8 @@ class FindIntersectionsDialog(QDialog):
         header.setSectionResizeMode(2, header.ResizeToContents)
         header.setSectionResizeMode(3, header.ResizeToContents)
         header.setSectionResizeMode(4, header.ResizeToContents)
+        header.setSectionResizeMode(5, header.ResizeToContents)
+        header.setSectionResizeMode(6, header.ResizeToContents)
         main_layout.addWidget(self.results_table)
         
         # Close button
@@ -96,6 +99,16 @@ class FindIntersectionsDialog(QDialog):
                            button=marker_button: self.add_marker(point, button)
                 )
                 self.results_table.setCellWidget(row, 4, marker_button)
+
+                for column, orientation in ((5, 'horizontal'), (6, 'vertical')):
+                    line_button = QPushButton(f"Add {orientation.title()} Line")
+                    line_button.setFixedHeight(26)
+                    line_button.setStyleSheet("padding: 2px 10px; min-height: 0px;")
+                    line_button.clicked.connect(
+                        lambda checked=False, point=(x, y), direction=orientation,
+                               button=line_button: self.add_line(point, direction, button)
+                    )
+                    self.results_table.setCellWidget(row, column, line_button)
                 self.results_table.setRowHeight(row, 30)
         else:
             self.results_label.setText("No intersections found in the selected region.")
@@ -127,6 +140,18 @@ class FindIntersectionsDialog(QDialog):
         }
         self.parent_window.insert_curve_at(
             len(self.parent_window.curves_data), marker_curve
+        )
+        button.setText("Added")
+        button.setEnabled(False)
+
+    def add_line(self, point, orientation, button):
+        if not self.parent_window:
+            return
+
+        x, y = point
+        position = y if orientation == 'horizontal' else x
+        self.parent_window.insert_line_curve(
+            len(self.parent_window.curves_data), orientation, position, 'Intersection'
         )
         button.setText("Added")
         button.setEnabled(False)

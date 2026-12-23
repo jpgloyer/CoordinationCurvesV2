@@ -418,6 +418,7 @@ class LogLogPlotter(QMainWindow):
         self.label_fontsize = 14
         self.tick_fontsize = 11
         self.legend_fontsize = 11
+        self.legend_location = 'upper left'
 
         # Box zoom feature
         self.rect_selector = None  # Will be initialized when canvas is created
@@ -1071,31 +1072,35 @@ class LogLogPlotter(QMainWindow):
         line_dialog = LineDialog(line_type, self)
         if line_dialog.exec_() == QDialog.Accepted:
             position = line_dialog.get_position()
-            # Create line curve entry with parameters (no points stored)
             orientation = 'horizontal' if line_type == 'Horizontal' else 'vertical'
-            line_name = f"H-Line (Y={position})" if orientation == 'horizontal' else f"V-Line (X={position})"
-            new_curve = {
-                'points': [],
-                'style': {
-                    'name': line_name,
-                    'line_style': '-',
-                    'marker_size': 1,
-                    'marker_style': 'None',
-                    'color': self.generate_random_color(),
-                    'is_line': True,
-                    'enabled': True
-                },
-                'params': {
-                    'curve_type': 'Line',
-                    'orientation': orientation,
-                    'value': float(position),
-                    'data_source': line_dialog.data_source.text().strip()
-                },
-                'curve_id': self.generate_curve_id()
-            }
             selected = self.curves_listbox.currentRow()
             insert_pos = (selected + 1) if selected >= 0 else len(self.curves_data)
-            self.insert_curve_at(insert_pos, new_curve)
+            self.insert_line_curve(
+                insert_pos, orientation, position, line_dialog.data_source.text().strip()
+            )
+
+    def insert_line_curve(self, insert_pos, orientation, position, data_source):
+        line_name = f"H-Line (Y={position})" if orientation == 'horizontal' else f"V-Line (X={position})"
+        new_curve = {
+            'points': [],
+            'style': {
+                'name': line_name,
+                'line_style': '-',
+                'marker_size': 1,
+                'marker_style': 'None',
+                'color': self.generate_random_color(),
+                'is_line': True,
+                'enabled': True
+            },
+            'params': {
+                'curve_type': 'Line',
+                'orientation': orientation,
+                'value': float(position),
+                'data_source': data_source
+            },
+            'curve_id': self.generate_curve_id()
+        }
+        self.insert_curve_at(insert_pos, new_curve)
     
     def process_curve_text(self, text: str, params=None):
         try:
@@ -1983,6 +1988,7 @@ class LogLogPlotter(QMainWindow):
         dialog.label_fontsize.setValue(self.label_fontsize)
         dialog.tick_fontsize.setValue(self.tick_fontsize)
         dialog.legend_fontsize.setValue(self.legend_fontsize)
+        dialog.legend_location.setCurrentIndex(dialog.legend_location.findData(self.legend_location))
 
         def on_apply_clicked():
             self.grid_enabled = dialog.grid_enabled.currentText() == "On"
@@ -2000,6 +2006,7 @@ class LogLogPlotter(QMainWindow):
             self.label_fontsize = dialog.label_fontsize.value()
             self.tick_fontsize = dialog.tick_fontsize.value()
             self.legend_fontsize = dialog.legend_fontsize.value()
+            self.legend_location = dialog.legend_location.currentData()
             self.update_plot()
 
         dialog.apply_btn.clicked.disconnect()
@@ -2176,7 +2183,7 @@ class LogLogPlotter(QMainWindow):
         if legend_handles and legend_labels:
             legend = self.ax.legend(
                 fontsize=self.legend_fontsize,
-                loc='upper left',
+                loc=self.legend_location,
                 frameon=True,
                 facecolor="#303741" if self.dark_mode else "#ffffff",
                 edgecolor="#566272" if self.dark_mode else "#d5dde8",
@@ -3179,7 +3186,8 @@ class LogLogPlotter(QMainWindow):
                 'title_fontsize': self.title_fontsize,
                 'label_fontsize': self.label_fontsize,
                 'tick_fontsize': self.tick_fontsize,
-                'legend_fontsize': self.legend_fontsize
+                'legend_fontsize': self.legend_fontsize,
+                'legend_location': self.legend_location
             },
             'report_options': self.report_options,
             'saved_views': self.saved_views,
@@ -3232,6 +3240,12 @@ class LogLogPlotter(QMainWindow):
             try:
                 with open(self.current_project_file, 'r') as f:
                     saved_data = json.load(f)
+                if 'chart_settings' in saved_data:
+                    saved_data['chart_settings'].setdefault('legend_location', 'upper left')
+                for relay in saved_data.get('relays_data', []):
+                    if isinstance(relay, dict):
+                        for field in ('substation', 'remote_substation', 'voltage'):
+                            relay.setdefault(field, '')
                 current_data = self._get_current_project_state()
                 # Compare the two dictionaries
                 return json.dumps(saved_data, sort_keys=True) != json.dumps(current_data, sort_keys=True)
@@ -3292,6 +3306,7 @@ class LogLogPlotter(QMainWindow):
             self.clear_curves()
             
             # Load chart settings
+            self.legend_location = 'upper left'
             if 'chart_settings' in project_data:
                 settings = project_data['chart_settings']
                 self.grid_enabled = settings.get('grid_enabled', True)
@@ -3309,6 +3324,7 @@ class LogLogPlotter(QMainWindow):
                 self.label_fontsize = settings.get('label_fontsize', 14)
                 self.tick_fontsize = settings.get('tick_fontsize', 11)
                 self.legend_fontsize = settings.get('legend_fontsize', 11)
+                self.legend_location = settings.get('legend_location', 'upper left')
             
             # Load report options
             if 'report_options' in project_data:
@@ -3333,6 +3349,9 @@ class LogLogPlotter(QMainWindow):
                 relay = dict(relay_entry)
                 relay.setdefault("relay_id", self.generate_curve_id())
                 relay.setdefault("name", "Unnamed Relay")
+                relay.setdefault("substation", "")
+                relay.setdefault("remote_substation", "")
+                relay.setdefault("voltage", "")
                 relay.setdefault("data_source", "")
                 relay.setdefault("curve_type", "SEL-U1")
                 relay.setdefault("ctr", 1.0)

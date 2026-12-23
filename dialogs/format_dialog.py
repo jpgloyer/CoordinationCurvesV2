@@ -23,6 +23,15 @@ class FormatDialog(QDialog):
         self.grid_alpha.setValue(30)
         layout.addRow("Grid Opacity (%):", self.grid_alpha)
 
+        self.legend_location = QComboBox()
+        for location in (
+            'upper left', 'upper right', 'lower left', 'lower right',
+            'upper center', 'lower center', 'center left', 'center right',
+            'center', 'best'
+        ):
+            self.legend_location.addItem(location.title(), location)
+        layout.addRow("Legend Location:", self.legend_location)
+
         # Axis bounds (spin boxes with defaults)
         self.xmin = QSpinBox()
         self.xmin.setMinimum(1)

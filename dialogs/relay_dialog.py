@@ -10,7 +10,7 @@ class RelayDialog(QDialog):
     def __init__(self, parent=None, relay=None):
         super().__init__(parent)
         self.setWindowTitle("Edit Relay" if relay else "Add Relay")
-        self.setGeometry(300, 300, 420, 320)
+        self.setGeometry(300, 300, 420, 440)
 
         relay = relay or {}
         layout = QFormLayout()
@@ -19,6 +19,18 @@ class RelayDialog(QDialog):
         self.relay_name.setPlaceholderText("Relay Name")
         self.relay_name.setText(relay.get("name", ""))
         layout.addRow("Relay Name:", self.relay_name)
+
+        self.substation = QLineEdit()
+        self.substation.setText(relay.get("substation", ""))
+        layout.addRow("Substation:", self.substation)
+
+        self.remote_substation = QLineEdit()
+        self.remote_substation.setText(relay.get("remote_substation", ""))
+        layout.addRow("Remote Substation:", self.remote_substation)
+
+        self.voltage = QLineEdit()
+        self.voltage.setText(relay.get("voltage", ""))
+        layout.addRow("Voltage:", self.voltage)
 
         self.data_source = QLineEdit()
         self.data_source.setText(relay.get("data_source", ""))
@@ -87,6 +99,9 @@ class RelayDialog(QDialog):
     def get_relay_data(self):
         return {
             "name": self.relay_name.text().strip(),
+            "substation": self.substation.text().strip(),
+            "remote_substation": self.remote_substation.text().strip(),
+            "voltage": self.voltage.text().strip(),
             "data_source": self.data_source.text().strip(),
             "curve_type": self.curve_type.currentText(),
             "ctr": float(self.ctr.value()),

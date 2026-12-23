@@ -3,14 +3,15 @@
   "chart_settings": {
     "grid_enabled": true,
     "grid_alpha": 0.3,
-    "xmin": 50.31377777860348,
-    "xmax": 1580.486554693081,
-    "ymin": 0.19902931541719227,
-    "ymax": 12.811249864880748,
+    "xmin": 40,
+    "xmax": 921,
+    "ymin": 0.17,
+    "ymax": 60.0,
     "title_fontsize": 18.0,
     "label_fontsize": 14.0,
     "tick_fontsize": 11.0,
-    "legend_fontsize": 14.0
+    "legend_fontsize": 14.0,
+    "legend_location": "best"
   },
   "report_options": {
     "report_title": "Overcurrent Coordination Report",
@@ -33,37 +34,39 @@
   },
   "saved_views": {
     "Skidmore-Tarkio": {
-      "xmin": 59.15005689216696,
-      "xmax": 921.6442988440873,
-      "ymin": 0.17347622916544747,
-      "ymax": 12.811249864880747,
+      "xmin": 40,
+      "xmax": 921,
+      "ymin": 0.17,
+      "ymax": 60.0,
       "enabled_curve_ids": [
         "b14bfe05-8104-464d-b6a4-c16b6ec8d463",
         "52a7ef64-3e3f-4bd8-8e0d-0a28dfcd5180",
+        "5e708699-76bf-4419-b2d0-5c947ee5c715",
         "2eb01ea6-6ebd-4edb-bd41-838fd040f8fb",
+        "c487a836-4553-4de6-85b9-220cdc64c670",
         "da2e387a-b500-47b9-98ac-70257e5db83f",
+        "c929c2a7-bd34-48a5-82d9-5d4dbc3d4901",
         "ac6ca880-c3a1-486d-a5a6-22040904335c",
         "8917c9e8-4dc5-47f8-8316-09f38d987bd0",
         "23922521-b8a5-4469-bcc2-8a91a23c11e4"
-      ],
-      "report_substation": "Skidmore",
-      "report_feeder_no": "Tarkio"
+      ]
     },
     "Skidmore-Midway": {
-      "xmin": 50.31377777860348,
-      "xmax": 1580.486554693081,
-      "ymin": 0.19902931541719227,
-      "ymax": 12.811249864880748,
+      "xmin": 30,
+      "xmax": 1580,
+      "ymin": 0.2,
+      "ymax": 80.0,
       "enabled_curve_ids": [
         "ee36db3c-9c3a-4d4f-89a9-34e6d987247b",
         "29c0c17c-0791-4d4d-8941-07da12adde4d",
+        "e4f27a8d-4b6e-4d33-868f-3a957e55c538",
         "18c1f516-4e82-4cbf-a54f-1668d8fb9036",
+        "d0445389-4b0d-4829-8106-af88a0cf83ef",
         "b3862c99-b163-40fa-b17c-42cc2c7de24a",
+        "f50ae8c4-1308-4843-acb2-19db50f36e88",
         "c016f81e-9d0e-405b-89a5-6a8ab56fc2bd",
         "f2908ece-a4a9-4088-8314-dfccb4e23047"
-      ],
-      "report_substation": "Skidmore",
-      "report_feeder_no": "Midway"
+      ]
     },
     "Skidmore-Clyde&Darlington": {
       "xmin": 10.0,
@@ -100,6 +103,9 @@
   "relays_data": [
     {
       "name": "Skidmore: 21P-T",
+      "substation": "2SKIDMR",
+      "remote_substation": "2TARKIO",
+      "voltage": "69",
       "data_source": "",
       "curve_type": "SEL-U3",
       "ctr": 120.0,
@@ -110,6 +116,9 @@
     },
     {
       "name": "Skidmore: 21P-MV",
+      "substation": "2SKIDMR",
+      "remote_substation": "2MARYVL",
+      "voltage": "69",
       "data_source": "",
       "curve_type": "SEL-U3",
       "ctr": 120.0,
@@ -120,6 +129,9 @@
     },
     {
       "name": "Skidmore: 21P-M",
+      "substation": "2SKIDMR",
+      "remote_substation": "2MIDWAY",
+      "voltage": "69",
       "data_source": "",
       "curve_type": "SEL-U3",
       "ctr": 120.0,
@@ -130,6 +142,9 @@
     },
     {
       "name": "Skidmore: 21P-CD",
+      "substation": "2SKIDMR",
+      "remote_substation": "",
+      "voltage": "69",
       "data_source": "",
       "curve_type": "SEL-U3",
       "ctr": 120.0,
@@ -140,6 +155,9 @@
     },
     {
       "name": "Tarkio: 21P-N",
+      "substation": "",
+      "remote_substation": "",
+      "voltage": "69",
       "data_source": "",
       "curve_type": "SEL-U3",
       "ctr": 240.0,
@@ -150,6 +168,9 @@
     },
     {
       "name": "Tarkio: 21P-AR",
+      "substation": "",
+      "remote_substation": "",
+      "voltage": "69",
       "data_source": "",
       "curve_type": "SEL-U3",
       "ctr": 240.0,
@@ -160,6 +181,9 @@
     },
     {
       "name": "Midway: 21P-R",
+      "substation": "",
+      "remote_substation": "",
+      "voltage": "69",
       "data_source": "",
       "curve_type": "SEL-U3",
       "ctr": 120.0,
@@ -170,6 +194,9 @@
     },
     {
       "name": "Midway: 21P-F",
+      "substation": "",
+      "remote_substation": "",
+      "voltage": "69",
       "data_source": "",
       "curve_type": "SEL-U3",
       "ctr": 120.0,
@@ -180,6 +207,9 @@
     },
     {
       "name": "Maryville: 21P-H",
+      "substation": "",
+      "remote_substation": "",
+      "voltage": "69",
       "data_source": "",
       "curve_type": "SEL-U3",
       "ctr": 40.0,
@@ -190,6 +220,9 @@
     },
     {
       "name": "Darlington: 21P-F",
+      "substation": "",
+      "remote_substation": "",
+      "voltage": "69",
       "data_source": "",
       "curve_type": "SEL-U3",
       "ctr": 120.0,
@@ -200,6 +233,9 @@
     },
     {
       "name": "Darlington: 21P-H",
+      "substation": "",
+      "remote_substation": "",
+      "voltage": "69",
       "data_source": "",
       "curve_type": "SEL-U3",
       "ctr": 120.0,
@@ -219,7 +255,7 @@
         "marker_style": "None",
         "color": "#1f77b4",
         "is_separator": true,
-        "enabled": false
+        "enabled": true
       },
       "params": {
         "data_source": ""
@@ -234,7 +270,7 @@
         "marker_size": 1,
         "marker_style": "o",
         "color": "#ff0000",
-        "enabled": false
+        "enabled": true
       },
       "params": {
         "curve_type": "SEL-U3",
@@ -255,12 +291,32 @@
     {
       "points": [],
       "style": {
+        "name": "Skidmore-Tarkio: 21P-T Pickup",
+        "line_style": "--",
+        "marker_size": 1,
+        "marker_style": "None",
+        "color": "#ff0000",
+        "is_line": true,
+        "enabled": true
+      },
+      "params": {
+        "curve_type": "Line",
+        "orientation": "vertical",
+        "value": 80.0,
+        "data_source": "",
+        "curve_name": "Skidmore-Tarkio: 21P-T Pickup"
+      },
+      "curve_id": "5e708699-76bf-4419-b2d0-5c947ee5c715"
+    },
+    {
+      "points": [],
+      "style": {
         "name": "Tarkio-Northboro: 21P-N",
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
         "color": "#000000",
-        "enabled": false
+        "enabled": true
       },
       "params": {
         "curve_type": "SEL-U3",
@@ -281,12 +337,32 @@
     {
       "points": [],
       "style": {
+        "name": "Tarkio-Northboro: 21P-N Pickup",
+        "line_style": "--",
+        "marker_size": 1,
+        "marker_style": "None",
+        "color": "#000000",
+        "is_line": true,
+        "enabled": true
+      },
+      "params": {
+        "curve_type": "Line",
+        "orientation": "vertical",
+        "value": 50.56,
+        "data_source": "",
+        "curve_name": "Tarkio-Northboro: 21P-N Pickup"
+      },
+      "curve_id": "c487a836-4553-4de6-85b9-220cdc64c670"
+    },
+    {
+      "points": [],
+      "style": {
         "name": "Tarkio-Atchison&Rockport: 21P-AR",
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
         "color": "#000000",
-        "enabled": false
+        "enabled": true
       },
       "params": {
         "curve_type": "SEL-U3",
@@ -307,13 +383,33 @@
     {
       "points": [],
       "style": {
+        "name": "Tarkio-Atchison&Rockport: 21P-AR Pickup",
+        "line_style": "--",
+        "marker_size": 1,
+        "marker_style": "None",
+        "color": "#000000",
+        "is_line": true,
+        "enabled": true
+      },
+      "params": {
+        "curve_type": "Line",
+        "orientation": "vertical",
+        "value": 116.3,
+        "data_source": "",
+        "curve_name": "Tarkio-Atchison&Rockport: 21P-AR Pickup"
+      },
+      "curve_id": "c929c2a7-bd34-48a5-82d9-5d4dbc3d4901"
+    },
+    {
+      "points": [],
+      "style": {
         "name": "Min Fault = 283A",
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "None",
         "color": "#1f77b4",
         "is_line": true,
-        "enabled": false
+        "enabled": true
       },
       "params": {
         "curve_type": "Line",
@@ -333,7 +429,7 @@
         "marker_style": "None",
         "color": "#1f77b4",
         "is_line": true,
-        "enabled": false
+        "enabled": true
       },
       "params": {
         "curve_type": "Line",
@@ -357,12 +453,12 @@
       ],
       "style": {
         "name": "Min Buffer @ 444 A = 0.45 S",
-        "line_style": "--",
+        "line_style": ":",
         "marker_style": "None",
         "marker_size": 1,
         "color": "#FF0000",
         "is_line": true,
-        "enabled": false
+        "enabled": true
       },
       "params": {
         "orientation": "vertical",
@@ -380,7 +476,7 @@
         "marker_style": "None",
         "color": "#ff7f0e",
         "is_separator": true,
-        "enabled": true
+        "enabled": false
       },
       "params": {
         "data_source": ""
@@ -395,7 +491,7 @@
         "marker_size": 1,
         "marker_style": "o",
         "color": "#ff0000",
-        "enabled": true
+        "enabled": false
       },
       "params": {
         "curve_type": "SEL-U3",
@@ -416,12 +512,32 @@
     {
       "points": [],
       "style": {
+        "name": "Skidmore-Midway: 21P-M Pickup",
+        "line_style": "--",
+        "marker_size": 1,
+        "marker_style": "None",
+        "color": "#ff0000",
+        "is_line": true,
+        "enabled": false
+      },
+      "params": {
+        "curve_type": "Line",
+        "orientation": "vertical",
+        "value": 80.0,
+        "data_source": "",
+        "curve_name": "Skidmore-Midway: 21P-M Pickup"
+      },
+      "curve_id": "e4f27a8d-4b6e-4d33-868f-3a957e55c538"
+    },
+    {
+      "points": [],
+      "style": {
         "name": "Midway-Rockport: 21P-R",
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
         "color": "#000000",
-        "enabled": true
+        "enabled": false
       },
       "params": {
         "curve_type": "SEL-U3",
@@ -442,12 +558,32 @@
     {
       "points": [],
       "style": {
+        "name": "Midway-Rockport: 21P-R Pickup",
+        "line_style": "--",
+        "marker_size": 1,
+        "marker_style": "None",
+        "color": "#000000",
+        "is_line": true,
+        "enabled": false
+      },
+      "params": {
+        "curve_type": "Line",
+        "orientation": "vertical",
+        "value": 40.44,
+        "data_source": "",
+        "curve_name": "Midway-Rockport: 21P-R Pickup"
+      },
+      "curve_id": "d0445389-4b0d-4829-8106-af88a0cf83ef"
+    },
+    {
+      "points": [],
+      "style": {
         "name": "Midway-Fairport: 21P-F",
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "o",
         "color": "#000000",
-        "enabled": true
+        "enabled": false
       },
       "params": {
         "curve_type": "SEL-U3",
@@ -468,13 +604,33 @@
     {
       "points": [],
       "style": {
+        "name": "Midway-Fairport: 21P-F Pickup",
+        "line_style": "--",
+        "marker_size": 1,
+        "marker_style": "None",
+        "color": "#000000",
+        "is_line": true,
+        "enabled": false
+      },
+      "params": {
+        "curve_type": "Line",
+        "orientation": "vertical",
+        "value": 43.4,
+        "data_source": "",
+        "curve_name": "Midway-Fairport: 21P-F Pickup"
+      },
+      "curve_id": "f50ae8c4-1308-4843-acb2-19db50f36e88"
+    },
+    {
+      "points": [],
+      "style": {
         "name": "Min Fault = 784A",
         "line_style": "-",
         "marker_size": 1,
         "marker_style": "None",
         "color": "#1f77b4",
         "is_line": true,
-        "enabled": true
+        "enabled": false
       },
       "params": {
         "curve_type": "Line",
@@ -494,7 +650,7 @@
         "marker_style": "None",
         "color": "#1f77b4",
         "is_line": true,
-        "enabled": true
+        "enabled": false
       },
       "params": {
         "curve_type": "Line",
