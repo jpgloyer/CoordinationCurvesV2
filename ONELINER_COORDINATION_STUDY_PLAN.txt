@@ -1,0 +1,548 @@
+ONELINER COORDINATION STUDY PLAN
+================================
+
+Status: Planning only. Implementation has not begun.
+
+OBJECTIVE
+---------
+
+Give CoordinationCurvesV2 access to the same ASPEN OneLiner Python API used by
+the ASPEN_Oneliner project. CoordinationCurvesV2 will become the user-facing
+coordination workflow while ASPEN OneLiner provides licensed fault simulation.
+
+
+USER WORKFLOW
+-------------
+
+1. Open a CoordinationCurvesV2 project.
+2. Select "Run Oneliner Coordination Study".
+3. Select an OLR or OLX file.
+4. Open the model through the shared ASPEN model gateway.
+5. Assign each relevant project Relay object to an ASPEN relay group.
+6. Select the intermediate-fault increment and required coordination interval.
+7. Run the automated study.
+8. Review pass/fail results and optionally plot limiting cases.
+9. Save or export the completed coordination study.
+
+
+ARCHITECTURAL APPROACH
+---------------------
+
+CoordinationCurvesV2 should consume a reusable ASPEN gateway instead of directly
+calling OlxObj.OLCase throughout its GUI code.
+
+The ASPEN_Oneliner project already contains the following useful boundaries:
+
+* fault_study_model.py / AspenModel
+  Owns model opening, bus lookup, relay-group discovery, outage creation,
+  generation-state management, and fault simulation.
+
+* fault_study_automation.py / get_relay_currents
+  Retrieves terminal residual and positive-sequence currents.
+
+* fault_study_domain.py
+  Contains Tkinter- and ASPEN-independent workflow types.
+
+* fault_study_config.py
+  Demonstrates stable GUID-based model-object restoration.
+
+These modules should be extracted into a common package when practical, so both
+applications use one implementation of the OneLiner integration. Short term,
+CoordinationCurvesV2 may reference the existing modules, but duplicate COM
+handling must be avoided.
+
+Import ASPEN-related dependencies lazily when the study action is selected.
+CoordinationCurvesV2 must continue to open and operate normally when ASPEN,
+OlxObj, or the ASPEN license is unavailable.
+
+
+NEW COORDINATIONCURVES UI
+-------------------------
+
+Add a top-level Study menu:
+
+Study
+  Run Oneliner Coordination Study...
+
+The study action should open a multi-step dialog with:
+
+* OLR/OLX selection
+* OLR relay-group discovery and assignment
+* Relay-pair selection or automatic neighboring-pair discovery
+* Intermediate fault increment
+* Required coordination interval, initially 0.3 seconds
+* Simulation progress
+* Cancellation
+* Pass/fail result display
+* Optional limiting-case plotting
+
+This workflow must use CoordinationCurvesV2's existing relay records rather
+than creating a separate settings database.
+
+
+RELAY ASSIGNMENT
+---------------
+
+Each CoordinationCurves relay should be assignable to one ASPEN RLYGROUP.
+Present project relay fields and ASPEN candidates in a table, for example:
+
+Project relay          Suggested ASPEN relay group
+--------------------   ---------------------------
+Skidmore: 21P-T        2SKIDMR to 2TARKIO, Line 1
+Tarkio: 21P-N          2TARKIO to remote, Line 1
+
+Assignment hints may use:
+
+* relay name
+* local substation
+* remote substation
+* voltage
+* relay-line endpoints
+
+Automatic matching may suggest assignments, but the user must confirm the final
+mapping.
+
+Persist the mapping with stable model identifiers:
+
+* model path or metadata
+* ASPEN model GUID, if available
+* ASPEN relay-group GUID
+* protected line/terminal identity
+* current quantity used for coordination
+
+Suggested relay record extension:
+
+{
+  "aspen": {
+    "model_identifier": "...",
+    "relay_group_guid": "...",
+    "current_quantity": "residual"
+  }
+}
+
+GUIDs are preferred over names because model names and display labels can
+change.
+
+
+TOC TEST PROCEDURE
+------------------
+
+The initial study implements the attached PRELIM procedure.
+
+Given connections:
+
+A-B
+A-D
+A-L
+A-M
+
+B-A
+B-C
+B-E
+B-F
+
+C-B
+C-G
+C-D
+C-H
+
+D-C
+D-J
+D-K
+D-A
+
+E-M
+E-B
+E-G1
+
+F-B
+F-G
+F-G3
+
+G-F
+G-C
+G-G4
+
+H-C
+H-J
+H-G5
+
+J-D
+J-H
+J-G6
+
+K-D
+K-L
+K-G7
+
+L-A
+L-K
+L-G8
+
+M-A
+M-E
+M-G1
+
+Given:
+
+* relay X-Y zero-sequence time-overcurrent curve
+* relay Y-Z zero-sequence time-overcurrent curve
+* X is the local bus
+* Y is the remote bus
+* Z is the first remote bus beyond Y
+* relay A trip time is f(Ia), where f is A's time-overcurrent curve
+
+For all intermediate 1LG faults on Y-Z:
+
+    for every outage in
+      [no outage]
+      + [connections at X]
+      + [connections at Y]
+      - [X-Y protected connection]
+      - [Y-Z protected connection]
+
+verify:
+
+    Relay(X-Y) trip time - Relay(Y-Z) trip time >= 0.3 seconds
+
+
+STUDY ALGORITHM
+---------------
+
+For each mapped upstream/downstream relay pair:
+
+1. Resolve X-Y as the upstream relay group.
+2. Resolve Y-Z as the downstream relay group.
+3. Identify the protected X-Y and Y-Z branches.
+4. Build the exact outage set required by the procedure:
+   - no outage
+   - outage-capable branches connected to X
+   - outage-capable branches connected to Y
+   - remove X-Y
+   - remove Y-Z
+   - remove duplicate branches
+5. Build the requested intermediate fault locations on Y-Z.
+6. Run a 1LG fault for each fault location and outage combination.
+7. For each successful fault result, obtain currents at both relay terminals.
+8. Use 3I0/residual primary current for the assigned ground TOC elements.
+9. Evaluate the upstream and downstream relay operating times.
+10. Calculate:
+
+    coordination margin = upstream time - downstream time
+
+11. Compare the margin with the configured required interval.
+12. Record the limiting case for each relay pair.
+
+The OneLiner simulation should be performed once for each scenario and then
+queried at both relay terminals. Do not run duplicate simulations solely to
+retrieve the second relay's current.
+
+The existing automatic-outage filtering in ASPEN_Oneliner must not silently
+replace this procedure's explicit outage definition.
+
+
+INTERMEDIATE FAULT LOCATIONS
+---------------------------
+
+An "all intermediate" requirement contains infinitely many possible locations.
+Use a configurable step for the first implementation.
+
+Recommended defaults:
+
+* 1 percent increment
+* 101 locations from 0 percent through 100 percent
+
+The user should be able to change the increment. A future enhancement may use
+adaptive refinement around the minimum observed coordination margin.
+
+
+CURVE ENGINE EXTRACTION
+-----------------------
+
+CoordinationCurvesV2 currently performs SEL curve generation inside a PyQt
+dialog. Move the calculation into a GUI-independent module, for example:
+
+coordination_engine.py
+
+It should expose:
+
+* generate_SEL_curve(settings)
+* evaluate_operating_time(relay_settings, primary_current)
+* evaluate_instantaneous_element(relay_settings, primary_current)
+* compare_relay_times(upstream, downstream, upstream_current,
+  downstream_current, required_interval)
+
+The calculation engine should evaluate the relay formula directly. Generated
+curve points should remain a plotting artifact and should not become the only
+source of truth for operating-time evaluation.
+
+The evaluator must explicitly distinguish:
+
+* current below pickup / relay does not operate
+* inverse-time operation
+* instantaneous operation
+* invalid or incomplete relay settings
+* simulation failure
+
+Avoid treating failed or non-operating cases as zero current or zero time.
+
+
+CURRENT QUANTITY AND CT/COMPENSATION
+------------------------------------
+
+The initial test is a ground zero-sequence TOC test, so it must use the
+relay-terminal residual current magnitude (3I0), not phase current and not
+positive-sequence current.
+
+CoordinationCurves relay parameters include CTR and current compensation
+factors. Before implementation, define and document exactly how ASPEN primary
+current is transformed to the plot/relay calculation domain:
+
+    primary current
+    -> secondary or compensated current if required
+    -> relay pickup and curve calculation
+
+Support positive-sequence phase-element testing later, but keep the initial
+ground test explicit.
+
+
+RESULT MODEL
+------------
+
+Each simulation result should include:
+
+* study identifier
+* OLR/OLX model identity
+* upstream relay assignment
+* downstream relay assignment
+* outage label and affected branch identifiers
+* fault phasing
+* fault line and location percentage
+* upstream residual complex current and magnitude
+* downstream residual complex current and magnitude
+* upstream operating time/status
+* downstream operating time/status
+* coordination margin
+* required interval
+* pass/fail status
+* error details for failed simulations
+
+Keep complex currents internally. Round only for display and reporting.
+
+
+RESULT UI
+---------
+
+Show a table with at least:
+
+Fault Location
+Outage
+X-Y 3I0
+Y-Z 3I0
+X-Y Time
+Y-Z Time
+Margin
+Status
+
+Statuses:
+
+* PASS
+* FAIL
+* UPSTREAM DOES NOT OPERATE
+* DOWNSTREAM DOES NOT OPERATE
+* INVALID RELAY SETTINGS
+* SIMULATION FAILED
+
+Highlight:
+
+* failed scenarios
+* the lowest calculated margin for each relay pair
+* scenarios where a relay does not operate
+
+
+PLOT INTEGRATION
+----------------
+
+Add optional visualization of selected or limiting results:
+
+* vertical fault-current lines
+* operating-time markers on upstream and downstream curves
+* limiting-case marker
+* descriptive names containing outage and fault location
+* tags identifying the affected relay pair/study
+
+Use the existing CoordinationCurves point, marker, line, style, and tag
+structures instead of adding a second plotting model.
+
+
+REPORTING
+---------
+
+Generate a human-readable summary and an exportable structured report.
+
+Summary items should include:
+
+* model and project
+* relay assignments
+* required coordination interval
+* fault increment and total scenarios
+* passed/failed scenario counts
+* limiting margin and limiting scenario by relay pair
+* failed simulations
+* invalid relay mappings/settings
+
+Recommended export formats:
+
+* CSV
+* Excel workbook
+* JSON structured result
+
+
+IMPLEMENTATION PHASES
+---------------------
+
+Phase 1: shared ASPEN access
+
+* Package/reuse AspenModel and domain types.
+* Add relay-group enumeration.
+* Add stable relay-group identification.
+* Add a method to obtain currents for multiple relay groups from one result.
+* Add explicit error translation for missing API, license, or invalid model.
+
+Phase 2: GUI-independent coordination calculation
+
+* Extract SEL generation from the PyQt dialog.
+* Add direct operating-time evaluation.
+* Add CT scaling/compensation handling.
+* Add pickup and instantaneous behavior.
+* Add unit tests for exact CTI boundary behavior.
+
+Phase 3: assignment dialog
+
+* Select OLR/OLX file.
+* Enumerate relay groups.
+* Display project relays and candidates.
+* Auto-suggest assignments.
+* Require user confirmation.
+* Persist relay-group GUIDs.
+
+Phase 4: study engine
+
+* Build upstream/downstream relay pairs.
+* Construct exact no-outage and bus-connection outage sets.
+* Generate intermediate 1LG faults.
+* Run fault simulations.
+* Evaluate both relay curves.
+* Calculate and record coordination margins.
+
+Phase 5: results and plotting
+
+* Add progress, cancellation, and result table.
+* Add CSV/Excel/JSON export.
+* Add optional current lines and operating-time markers.
+* Identify limiting scenarios.
+
+Phase 6: validation and packaging
+
+* Test with API fakes without a licensed OneLiner installation.
+* Run a licensed integration test against a real OLR file.
+* Verify packaged executable behavior and OneLiner API availability.
+* Update executable version only when a production executable is built.
+
+
+TEST STRATEGY
+------------
+
+Automated mocked tests:
+
+1. Relay enumeration:
+   - stable labels are generated
+   - relay-group and model GUIDs are preserved
+
+2. Topology/outages:
+   - no-outage is included
+   - eligible X and Y connections are included
+   - X-Y and Y-Z are excluded
+   - duplicate branches are removed
+
+3. Fault generation:
+   - every fault is 1LG:A
+   - the fault target is Y-Z
+   - a 1 percent increment produces 101 locations
+   - endpoints and intermediate percentages are correct
+
+4. One-result/two-terminal use:
+   - the ASPEN fault simulation is called once per scenario
+   - residual currents are retrieved for both relay groups
+   - phase terminals are not confused with residual currents
+
+5. Curve and CTI calculations:
+   - a margin exactly equal to 0.3 seconds passes
+   - 0.299999 seconds fails
+   - below-pickup behavior is explicit
+   - instantaneous behavior is explicit
+
+6. Full mocked workflow:
+   - project relays
+   - relay assignment
+   - scenario generation
+   - simulation
+   - curve evaluation
+   - pass/fail result
+
+7. Error handling:
+   - missing ASPEN API/license
+   - invalid or missing model
+   - unresolved relay mapping
+   - changed model with missing GUID
+   - simulation failure
+
+Regression requirements:
+
+* existing ASPEN_Oneliner tests pass
+* existing CoordinationCurvesV2 tests pass
+* new tests pass without requiring licensed ASPEN
+
+Licensed-machine validation:
+
+* open a real OLR file
+* confirm relay-terminal currents agree with OneLiner values
+* verify all expected outage/location combinations were run
+* verify at least one known passing and one known failing coordination case
+
+
+MVP SCOPE
+---------
+
+Start with:
+
+* one mapped upstream/downstream relay pair
+* ground zero-sequence TOC only
+* 1LG:A faults
+* a 1 percent fault-location increment
+* the exact outage set from the attached procedure
+* a 0.3 second pass/fail threshold
+* mocked automated tests
+* one real OLR validation run
+
+Do not initially include:
+
+* phase and positive-sequence coordination
+* generator pairing
+* broad automatic network coordination discovery
+* adaptive fault-location refinement
+* relay manufacturer settings beyond the existing project data model
+
+
+IMPLEMENTATION PRINCIPLES
+------------------------
+
+* Keep ASPEN COM access behind a testable gateway.
+* Keep PyQt event handlers thin.
+* Keep relay and coordination math GUI-independent.
+* Preserve stable model identifiers, not display names alone.
+* Keep simulation failures explicit.
+* Preserve complex current values before display formatting.
+* Avoid duplicate ASPEN simulations for upstream and downstream currents.
+* Do not parse TXT or Excel reports to transfer data internally.
+* Do not begin implementation until this plan has been approved.
